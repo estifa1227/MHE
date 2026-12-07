@@ -90,8 +90,7 @@ export function AdminLibraryPage() {
     setUploadProgress(null);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitResource = async () => {
     setError(null);
     setMessage(null);
 
@@ -164,6 +163,11 @@ export function AdminLibraryPage() {
     }
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitResource();
+  };
+
   const startEdit = (item: LiturgicalResourceDto) => {
     setEditingId(item.id);
     setTitleAmharic(item.titleAmharic);
@@ -228,8 +232,18 @@ export function AdminLibraryPage() {
         </div>
       )}
       {error && (
-        <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs text-red-800">
-          {error}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs text-red-800">
+          <span>{error}</span>
+          {sourceMode === 'FILE' && selectedFile && !editingId && (
+            <button
+              type="button"
+              disabled={uploadProgress !== null}
+              onClick={() => void submitResource()}
+              className="rounded-md border border-red-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
+            >
+              {t('Retry Upload', 'መጫኑን እንደገና ሞክር')}
+            </button>
+          )}
         </div>
       )}
 

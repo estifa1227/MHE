@@ -187,7 +187,9 @@ describe('Backblaze B2 Private Bucket Presigned Uploads, Range Streaming & Secur
       if (expectedStatus === 200) {
         expect(res.body.mode).toBe('presigned');
         expect(res.body.objectKey).toMatch(/^library\/[0-9a-f-]{36}\.mp4$/);
-        expect(res.body.uploadUrl).toContain('X-Amz-Expires=300');
+        expect(res.body.expiresInSeconds).toBe(900);
+        expect(typeof res.body.expiresAt).toBe('string');
+        expect(res.body.uploadUrl).toContain('X-Amz-Expires=900');
         expect(res.body.uploadUrl).toContain('s3.eu-central-003.backblazeb2.com');
       }
     }
@@ -313,7 +315,7 @@ describe('Backblaze B2 Private Bucket Presigned Uploads, Range Streaming & Secur
     resetB2ClientForTests();
     const restartedApp = createApp();
 
-    // Presigned GET URL (?format=url) succeeds after restart with 180s expiry
+    // Presigned GET URL (?format=url) succeeds after restart with 3600s default expiry
     mockUserFindUnique.mockResolvedValueOnce({
       id: deaconId,
       email: 'deacon@mahbere.org',
@@ -340,7 +342,9 @@ describe('Backblaze B2 Private Bucket Presigned Uploads, Range Streaming & Secur
       .get(`/api/deacon/library/${resourceId}/file?format=url`)
       .set('Authorization', `Bearer ${deaconToken}`);
     expect(urlRes.status).toBe(200);
-    expect(urlRes.body.url).toContain('X-Amz-Expires=180');
+    expect(urlRes.body.expiresInSeconds).toBe(3600);
+    expect(typeof urlRes.body.expiresAt).toBe('string');
+    expect(urlRes.body.url).toContain('X-Amz-Expires=3600');
     expect(urlRes.body.url).toContain(encodeURIComponent('video/mp4'));
     expect(mockS3Send.mock.calls[mockS3Send.mock.calls.length - 1]?.[0]).toBeInstanceOf(
       HeadObjectCommand,
@@ -439,5 +443,224 @@ describe('Backblaze B2 Private Bucket Presigned Uploads, Range Streaming & Secur
         B2_BUCKET_NAME: 'only-bucket-set',
       }),
     ).toThrow(/Invalid environment configuration/);
+  });
+
+  it('supports configurable upload/download presigned expirations and rejects out-of-range values', async () => {
+    const { loadEnv } = await import('../src/config/env.js');
+    const {
+      createPresignedUploadUrl,
+      createPresignedDownloadUrl,
+      resolveUploadExpiresSeconds,
+      resolveDownloadExpiresSeconds,
+    } = await import('../src/services/storage.service.js');
+
+    const baseEnv = {
+      NODE_ENV: 'production' as const,
+      DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+      JWT_ACCESS_SECRET: '12345678901234567890123456789012',
+      JWT_REFRESH_SECRET: '12345678901234567890123456789012',
+      BOT_INTERNAL_API_KEY: '12345678901234567890123456789012',
+      BOT_HMAC_SECRET: '12345678901234567890123456789012',
+    };
+
+    const customEnv = loadEnv({
+      ...baseEnv,
+      B2_PRESIGN_UPLOAD_EXPIRES_SECONDS: '1200',
+      B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS: '7200',
+    });
+    expect(customEnv.B2_PRESIGN_UPLOAD_EXPIRES_SECONDS).toBe(1200);
+    expect(customEnv.B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS).toBe(7200);
+
+    for (const badEnv of [
+      { ...baseEnv, B2_PRESIGN_UPLOAD_EXPIRES_SECONDS: '30' },
+      { ...baseEnv, B2_PRESIGN_UPLOAD_EXPIRES_SECONDS: '7200' },
+      { ...baseEnv, B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS: '15' },
+      { ...baseEnv, B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS: '100000' },
+      { ...baseEnv, B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS: 'not-a-number' },
+    ]) {
+      expect(() => loadEnv(badEnv)).toThrow(/Invalid environment configuration/);
+    }
+
+    try {
+      process.env.B2_PRESIGN_UPLOAD_EXPIRES_SECONDS = '1200';
+      process.env.B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS = '7200';
+
+      expect(resolveUploadExpiresSeconds()).toBe(1200);
+      expect(resolveDownloadExpiresSeconds()).toBe(7200);
+
+      const uploadSigned = await createPresignedUploadUrl({
+        scope: 'library',
+        ext: 'mp3',
+        contentType: 'audio/mpeg',
+        contentLength: 1024 * 1024,
+      });
+      expect(uploadSigned.expiresInSeconds).toBe(1200);
+      expect(uploadSigned.uploadUrl).toContain('X-Amz-Expires=1200');
+      expect(Date.parse(uploadSigned.expiresAt)).toBeGreaterThan(Date.now());
+
+      mockS3Send.mockResolvedValueOnce({
+        ContentLength: 1024 * 1024,
+        ContentType: 'audio/mpeg',
+        ETag: '"etag-custom"',
+      });
+      const downloadSigned = await createPresignedDownloadUrl({
+        key: 'library/11111111-1111-4111-8111-111111111111.mp3',
+        contentType: 'audio/mpeg',
+      });
+      expect(downloadSigned.expiresInSeconds).toBe(7200);
+      expect(downloadSigned.url).toContain('X-Amz-Expires=7200');
+      expect(Date.parse(downloadSigned.expiresAt)).toBeGreaterThan(Date.now());
+    } finally {
+      delete process.env.B2_PRESIGN_UPLOAD_EXPIRES_SECONDS;
+      delete process.env.B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS;
+    }
+  });
+
+  it('allows authorized media URL renewal, re-checks access control, and handles expired/missing B2 responses safely', async () => {
+    const { signAccessToken } = await import('../src/lib/crypto.js');
+    const { createApp } = await import('../src/app.js');
+    const app = createApp();
+
+    const deaconToken = signAccessToken({
+      sub: deaconId,
+      role: 'DEACON',
+      status: 'APPROVED',
+    });
+    const audioKey = 'library/22222222-2222-4222-8222-222222222222.mp3';
+
+    // 1. Authorized renewal succeeds and returns fresh presigned URL with 3600s expiry
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      mockUserFindUnique.mockResolvedValueOnce({
+        id: deaconId,
+        email: 'deacon@mahbere.org',
+        fullName: 'Dn. Dawit',
+        fullNameAm: null,
+        role: 'DEACON',
+        status: 'APPROVED',
+      });
+      mockLibraryFindUnique.mockResolvedValueOnce({
+        id: resourceId,
+        titleEnglish: 'Hymn Audio',
+        mediaType: 'AUDIO',
+        fileUrl: audioKey,
+        mimeType: 'audio/mpeg',
+        isPublished: true,
+      });
+      mockS3Send.mockResolvedValueOnce({
+        ContentLength: 2048,
+        ContentType: 'audio/mpeg',
+        ETag: '"etag-audio"',
+      });
+
+      const renewRes = await request(app)
+        .get(`/api/deacon/library/${resourceId}/file?format=url`)
+        .set('Authorization', `Bearer ${deaconToken}`);
+      expect(renewRes.status).toBe(200);
+      expect(renewRes.body.expiresInSeconds).toBe(3600);
+      expect(renewRes.body.url).toContain('X-Amz-Expires=3600');
+      expect(renewRes.body.url).not.toContain(process.env.B2_APPLICATION_KEY);
+    }
+
+    // 2. Unauthenticated renewal blocked (401)
+    const unauthRenew = await request(app).get(
+      `/api/deacon/library/${resourceId}/file?format=url`,
+    );
+    expect(unauthRenew.status).toBe(401);
+
+    // 3. Suspended user blocked from renewing URL (403)
+    mockUserFindUnique.mockResolvedValueOnce({
+      id: deaconId,
+      email: 'deacon@mahbere.org',
+      fullName: 'Dn. Dawit',
+      fullNameAm: null,
+      role: 'DEACON',
+      status: 'SUSPENDED',
+    });
+    const suspendedRenew = await request(app)
+      .get(`/api/deacon/library/${resourceId}/file?format=url`)
+      .set('Authorization', `Bearer ${deaconToken}`);
+    expect(suspendedRenew.status).toBe(403);
+
+    // 4. Unpublished resource blocked during renewal (404/403)
+    mockUserFindUnique.mockResolvedValueOnce({
+      id: deaconId,
+      email: 'deacon@mahbere.org',
+      fullName: 'Dn. Dawit',
+      fullNameAm: null,
+      role: 'DEACON',
+      status: 'APPROVED',
+    });
+    mockLibraryFindUnique.mockResolvedValueOnce({
+      id: resourceId,
+      titleEnglish: 'Hymn Audio',
+      mediaType: 'AUDIO',
+      fileUrl: audioKey,
+      mimeType: 'audio/mpeg',
+      isPublished: false,
+    });
+    const unpublishedRenew = await request(app)
+      .get(`/api/deacon/library/${resourceId}/file?format=url`)
+      .set('Authorization', `Bearer ${deaconToken}`);
+    expect(unpublishedRenew.status).toBe(404);
+
+    // 5. Missing B2 object returns clean 404 instead of crashing or leaking internal details
+    mockUserFindUnique.mockResolvedValueOnce({
+      id: deaconId,
+      email: 'deacon@mahbere.org',
+      fullName: 'Dn. Dawit',
+      fullNameAm: null,
+      role: 'DEACON',
+      status: 'APPROVED',
+    });
+    mockLibraryFindUnique.mockResolvedValueOnce({
+      id: resourceId,
+      titleEnglish: 'Hymn Audio',
+      mediaType: 'AUDIO',
+      fileUrl: audioKey,
+      mimeType: 'audio/mpeg',
+      isPublished: true,
+    });
+    mockS3Send.mockRejectedValueOnce(
+      Object.assign(new Error('NotFound'), {
+        name: 'NotFound',
+        $metadata: { httpStatusCode: 404 },
+      }),
+    );
+    const missingObjRes = await request(app)
+      .get(`/api/deacon/library/${resourceId}/file?format=url`)
+      .set('Authorization', `Bearer ${deaconToken}`);
+    expect(missingObjRes.status).toBe(404);
+
+    // 6. Expired/rejected B2 response during stream returns safe error without leaking B2 secrets
+    mockUserFindUnique.mockResolvedValueOnce({
+      id: deaconId,
+      email: 'deacon@mahbere.org',
+      fullName: 'Dn. Dawit',
+      fullNameAm: null,
+      role: 'DEACON',
+      status: 'APPROVED',
+    });
+    mockLibraryFindUnique.mockResolvedValueOnce({
+      id: resourceId,
+      titleEnglish: 'Hymn Audio',
+      mediaType: 'AUDIO',
+      fileUrl: audioKey,
+      mimeType: 'audio/mpeg',
+      isPublished: true,
+    });
+    mockS3Send.mockRejectedValueOnce(
+      Object.assign(new Error('Request has expired'), {
+        name: 'AccessDenied',
+        Code: 'AccessDenied',
+        $metadata: { httpStatusCode: 403 },
+      }),
+    );
+    const expiredStreamRes = await request(app)
+      .get(`/api/deacon/library/${resourceId}/file`)
+      .set('Authorization', `Bearer ${deaconToken}`);
+    expect(expiredStreamRes.status).toBe(500);
+    expect(JSON.stringify(expiredStreamRes.body)).not.toContain(
+      process.env.B2_APPLICATION_KEY,
+    );
   });
 });

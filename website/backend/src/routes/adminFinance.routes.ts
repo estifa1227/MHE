@@ -195,6 +195,7 @@ adminFinanceRouter.get(
             url: signed.url,
             contentType: signed.contentType,
             expiresInSeconds: signed.expiresInSeconds,
+            expiresAt: signed.expiresAt,
           });
           return;
         }

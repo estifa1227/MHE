@@ -149,8 +149,7 @@ export function MyMewachoPage() {
     setModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitMewacho = async () => {
     setError(null);
     setMessage(null);
     setSubmitting(true);
@@ -185,6 +184,11 @@ export function MyMewachoPage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitMewacho();
   };
 
   const openReceipt = async (c: MewachoContributionDto) => {
@@ -247,8 +251,18 @@ export function MyMewachoPage() {
         </div>
       )}
       {error && (
-        <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs text-red-800">
-          {error}
+        <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs text-red-800 flex items-center justify-between gap-2">
+          <span>{error}</span>
+          {modalOpen && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void submitMewacho()}
+              className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1 font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
+            >
+              {t('Retry', 'እንደገና ሞክር')}
+            </button>
+          )}
         </div>
       )}
 
