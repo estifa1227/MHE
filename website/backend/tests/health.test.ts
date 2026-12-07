@@ -15,17 +15,19 @@ beforeAll(() => {
 });
 
 describe('Backend Core App', () => {
-  it('returns 200 OK with helmet headers on GET /api/health', async () => {
+  it('returns 200 OK with helmet headers on GET /health and GET /api/health', async () => {
     const { createApp } = await import('../src/app.js');
     const app = createApp();
 
-    const res = await request(app).get('/api/health');
+    for (const path of ['/health', '/api/health']) {
+      const res = await request(app).get(path);
 
-    expect(res.status).toBe(200);
-    expect(res.body.status).toBe('ok');
-    expect(res.body.service).toBe('saint-stephen-mahbere-backend');
-    expect(res.headers['x-content-type-options']).toBe('nosniff');
-    expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('ok');
+      expect(res.body.service).toBe('saint-stephen-mahbere-backend');
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
+    }
   });
 
   it('returns structured 404 JSON for unknown routes', async () => {
