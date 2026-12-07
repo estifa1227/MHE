@@ -1,0 +1,26 @@
+{
+  "name": "saint-stephen-mahbere",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Arba Minch De/Me/Medhanealem Cathedral Mahbere Estifanos Public Website, Private Deacon/Admin Dashboard, and Amharic Telegram Bot",
+  "workspaces": [
+    "website/shared",
+    "website/backend",
+    "website/frontend",
+    "telegram-bot"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "record:guide": "node scripts/record-walkthrough.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}

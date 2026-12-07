@@ -1,0 +1,40 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const EnvSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  JWT_ACCESS_SECRET: z
+    .string()
+    .min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+  JWT_REFRESH_SECRET: z
+    .string()
+    .min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
+  JWT_ACCESS_EXPIRES_IN: z.string().min(1).default('15m'),
+  JWT_REFRESH_EXPIRES_IN: z.string().min(1).default('7d'),
+  BOT_INTERNAL_API_KEY: z
+    .string()
+    .min(32, 'BOT_INTERNAL_API_KEY must be at least 32 characters'),
+  BOT_HMAC_SECRET: z
+    .string()
+    .min(32, 'BOT_HMAC_SECRET must be at least 32 characters'),
+});
+
+export type AppEnv = z.infer<typeof EnvSchema>;
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
+  const parsed = EnvSchema.safeParse(source);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment configuration: ${details}`);
+  }
+  return parsed.data;
+}
+
+export const env = loadEnv();
