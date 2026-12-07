@@ -156,17 +156,18 @@ export function MyMewachoPage() {
     setSubmitting(true);
 
     try {
-      const fd = new FormData();
-      fd.set('ethiopianYear', String(ethYear));
-      fd.set('ethiopianMonth', String(ethMonth));
-      fd.set('amountEtb', String(amountEtb));
-      fd.set('paymentMethod', paymentMethod);
-      fd.set('paidAt', paidDateEth.isoTimestamp);
-      if (transactionRef.trim()) fd.set('transactionRef', transactionRef.trim());
-      if (notes.trim()) fd.set('notes', notes.trim());
-      if (receiptFile) fd.set('receipt', receiptFile);
-
-      await mewachoApi.submitPayment(fd);
+      await mewachoApi.submitPaymentWithReceipt(
+        {
+          ethiopianYear: Number(ethYear),
+          ethiopianMonth: Number(ethMonth),
+          amountEtb: Number(amountEtb),
+          paymentMethod,
+          paidAt: paidDateEth.isoTimestamp,
+          ...(transactionRef.trim() ? { transactionRef: transactionRef.trim() } : {}),
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
+        },
+        receiptFile,
+      );
       setModalOpen(false);
       setMessage(
         t(

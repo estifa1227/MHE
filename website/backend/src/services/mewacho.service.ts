@@ -23,7 +23,7 @@ import {
   ConflictError,
   NotFoundError,
 } from '../lib/errors.js';
-import { deleteReceiptFileSafe } from '../middleware/receiptUpload.js';
+import { deleteStoredFileSafe } from './storage.service.js';
 import { recordAuditLog } from './audit.service.js';
 
 export function normalizeTransactionRef(
@@ -212,8 +212,10 @@ export async function submitDeaconMewacho(
   }
   const amountEtbDecimal = santimToEtb(amountInSantim);
 
+  let previousReceiptToDelete: string | null = null;
+
   try {
-    return await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const existingMonth = await tx.mewachoContribution.findUnique({
         where: {
           deaconId_ethiopianYear_ethiopianMonth: {
@@ -283,7 +285,7 @@ export async function submitDeaconMewacho(
           });
 
       if (receiptFileKey && previousReceipt && previousReceipt !== receiptFileKey) {
-        await deleteReceiptFileSafe(previousReceipt);
+        previousReceiptToDelete = previousReceipt;
       }
 
       await recordAuditLog(
@@ -306,9 +308,15 @@ export async function submitDeaconMewacho(
 
       return formatMewachoRow(record);
     });
+
+    if (previousReceiptToDelete) {
+      await deleteStoredFileSafe('receipts', previousReceiptToDelete);
+    }
+
+    return result;
   } catch (error) {
     if (receiptFileKey) {
-      await deleteReceiptFileSafe(receiptFileKey);
+      await deleteStoredFileSafe('receipts', receiptFileKey);
     }
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -357,8 +365,10 @@ export async function adminRecordFinanceContribution(
   const isVerified = input.status === 'VERIFIED';
   const effectivePaidAt = input.paidAt ? new Date(input.paidAt) : isVerified ? now : null;
 
+  let previousReceiptToDelete: string | null = null;
+
   try {
-    return await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.mewachoContribution.findUnique({
         where: {
           deaconId_ethiopianYear_ethiopianMonth: {

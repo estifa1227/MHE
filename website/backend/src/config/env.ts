@@ -60,6 +60,43 @@ const EnvSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  B2_ENDPOINT: z.string().url().optional(),
+  B2_REGION: z.string().trim().min(1).optional(),
+  B2_BUCKET_NAME: z.string().trim().min(1).optional(),
+  B2_KEY_ID: z.string().trim().min(1).optional(),
+  B2_APPLICATION_KEY: z.string().trim().min(1).optional(),
+  B2_PRESIGN_UPLOAD_EXPIRES_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(60)
+    .max(900)
+    .default(300),
+  B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(30)
+    .max(900)
+    .default(180),
+}).superRefine((data, ctx) => {
+  const b2Fields = [
+    ['B2_ENDPOINT', data.B2_ENDPOINT],
+    ['B2_REGION', data.B2_REGION],
+    ['B2_BUCKET_NAME', data.B2_BUCKET_NAME],
+    ['B2_KEY_ID', data.B2_KEY_ID],
+    ['B2_APPLICATION_KEY', data.B2_APPLICATION_KEY],
+  ] as const;
+  const providedCount = b2Fields.filter(([, v]) => Boolean(v)).length;
+  if (providedCount > 0 && providedCount < b2Fields.length) {
+    for (const [key, val] of b2Fields) {
+      if (!val) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `${key} is required when Backblaze B2 storage is partially configured`,
+        });
+      }
+    }
+  }
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

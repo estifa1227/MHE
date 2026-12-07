@@ -76,7 +76,8 @@ function InlineAudioPlayer({
 }) {
   const { t } = useLanguage();
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+  const [mediaIsBlob, setMediaIsBlob] = useState(false);
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -85,18 +86,18 @@ function InlineAudioPlayer({
 
   useEffect(() => {
     return () => {
-      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      if (mediaUrl && mediaIsBlob) URL.revokeObjectURL(mediaUrl);
     };
-  }, [blobUrl]);
+  }, [mediaUrl, mediaIsBlob]);
 
   const togglePlay = async () => {
     setError(null);
-    if (!blobUrl) {
+    if (!mediaUrl) {
       setLoading(true);
       try {
-        const blob = await deaconApi.fetchLibraryFileBlob(resource.id);
-        const url = URL.createObjectURL(blob);
-        setBlobUrl(url);
+        const access = await deaconApi.getLibraryFileAccess(resource.id);
+        setMediaUrl(access.url);
+        setMediaIsBlob(access.isBlob);
         setTimeout(() => {
           void audioRef.current?.play();
         }, 40);
@@ -123,10 +124,10 @@ function InlineAudioPlayer({
 
   return (
     <div className="mt-3 rounded-xl border border-parchment-300 bg-parchment-100 p-3 space-y-2">
-      {blobUrl && (
+      {mediaUrl && (
         <audio
           ref={audioRef}
-          src={blobUrl}
+          src={mediaUrl}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
@@ -152,7 +153,7 @@ function InlineAudioPlayer({
             min={0}
             max={duration || 0}
             value={currentTime}
-            disabled={!blobUrl || duration === 0}
+            disabled={!mediaUrl || duration === 0}
             onChange={(e) => {
               const t = Number(e.target.value);
               if (audioRef.current) audioRef.current.currentTime = t;
@@ -190,10 +191,12 @@ export function DeaconLibraryPage() {
   const [pdfPreview, setPdfPreview] = useState<{
     resource: LiturgicalResourceDto;
     url: string;
+    isBlob: boolean;
   } | null>(null);
   const [videoPreview, setVideoPreview] = useState<{
     resource: LiturgicalResourceDto;
     url: string;
+    isBlob: boolean;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -208,28 +211,29 @@ export function DeaconLibraryPage() {
 
   useEffect(() => {
     return () => {
-      if (pdfPreview) URL.revokeObjectURL(pdfPreview.url);
+      if (pdfPreview?.isBlob) URL.revokeObjectURL(pdfPreview.url);
     };
   }, [pdfPreview]);
 
   useEffect(() => {
     return () => {
-      if (videoPreview) URL.revokeObjectURL(videoPreview.url);
+      if (videoPreview?.isBlob) URL.revokeObjectURL(videoPreview.url);
     };
   }, [videoPreview]);
 
   const handleDownload = async (resource: LiturgicalResourceDto) => {
     setError(null);
     try {
-      const blob = await deaconApi.fetchLibraryFileBlob(resource.id, true);
-      const url = URL.createObjectURL(blob);
+      const access = await deaconApi.getLibraryFileAccess(resource.id, true);
       const a = document.createElement('a');
-      a.href = url;
+      a.href = access.url;
       a.download = resource.titleEnglish.replace(/[^a-zA-Z0-9._-]+/g, '_');
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (access.isBlob) {
+        setTimeout(() => URL.revokeObjectURL(access.url), 1000);
+      }
     } catch (err) {
       setError(
         err instanceof ApiClientError
@@ -242,9 +246,8 @@ export function DeaconLibraryPage() {
   const openPdfReader = async (resource: LiturgicalResourceDto) => {
     setError(null);
     try {
-      const blob = await deaconApi.fetchLibraryFileBlob(resource.id, false);
-      const url = URL.createObjectURL(blob);
-      setPdfPreview({ resource, url });
+      const access = await deaconApi.getLibraryFileAccess(resource.id, false);
+      setPdfPreview({ resource, url: access.url, isBlob: access.isBlob });
     } catch (err) {
       setError(
         err instanceof ApiClientError
@@ -257,9 +260,8 @@ export function DeaconLibraryPage() {
   const openVideoPlayer = async (resource: LiturgicalResourceDto) => {
     setError(null);
     try {
-      const blob = await deaconApi.fetchLibraryFileBlob(resource.id, false);
-      const url = URL.createObjectURL(blob);
-      setVideoPreview({ resource, url });
+      const access = await deaconApi.getLibraryFileAccess(resource.id, false);
+      setVideoPreview({ resource, url: access.url, isBlob: access.isBlob });
     } catch (err) {
       setError(
         err instanceof ApiClientError

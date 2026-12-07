@@ -398,6 +398,61 @@ export function getAccessToken(): string | null {
   return accessTokenMemory;
 }
 
+export interface PresignUploadResponse {
+  mode: 'presigned' | 'multipart';
+  objectKey?: string;
+  uploadUrl?: string;
+  method?: 'PUT';
+  requiredHeaders?: Record<string, string>;
+  expiresInSeconds?: number;
+}
+
+function putFileToPresignedUrl(
+  uploadUrl: string,
+  file: File,
+  requiredHeaders: Record<string, string> = {},
+  onProgress?: (percent: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl);
+    for (const [k, v] of Object.entries(requiredHeaders)) {
+      xhr.setRequestHeader(k, v);
+    }
+    if (!requiredHeaders['Content-Type'] && file.type) {
+      xhr.setRequestHeader('Content-Type', file.type);
+    }
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && onProgress) {
+        onProgress(Math.round((ev.loaded / ev.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve();
+      } else {
+        reject(
+          new ApiClientError(
+            xhr.status,
+            'STORAGE_UPLOAD_FAILED',
+            `Cloud storage upload failed (HTTP ${xhr.status})`,
+          ),
+        );
+      }
+    };
+    xhr.onerror = () => {
+      reject(
+        new ApiClientError(
+          0,
+          'NETWORK_ERROR',
+          'Network error while uploading directly to cloud storage',
+        ),
+      );
+    };
+    xhr.send(file);
+  });
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -504,6 +559,25 @@ export const deaconApi = {
     return apiRequest<{ resources: LiturgicalResourceDto[] }>(
       `/deacon/library${qs ? `?${qs}` : ''}`,
     );
+  },
+  getLibraryFileAccess: async (
+    id: string,
+    download = false,
+  ): Promise<{ url: string; mimeType: string; isBlob: boolean }> => {
+    const res = await apiRequest<{
+      url: string | null;
+      mimeType: string;
+      fileSizeBytes?: number;
+    }>(`/deacon/library/${id}/file?format=url${download ? '&download=1' : ''}`);
+    if (res.url) {
+      return { url: res.url, mimeType: res.mimeType, isBlob: false };
+    }
+    const blob = await deaconApi.fetchLibraryFileBlob(id, download);
+    return {
+      url: URL.createObjectURL(blob),
+      mimeType: blob.type || res.mimeType,
+      isBlob: true,
+    };
   },
   fetchLibraryFileBlob: async (id: string, download = false): Promise<Blob> => {
     const headers = new Headers();
@@ -674,6 +748,63 @@ export const mewachoApi = {
       monthlyChecklist: MewachoMonthlyChecklistItem[];
       summary: MewachoSummaryDto;
     }>(`/deacon/mewacho${ethiopianYear ? `?ethiopianYear=${ethiopianYear}` : ''}`),
+  submitPaymentWithReceipt: async (
+    payload: {
+      ethiopianYear: number;
+      ethiopianMonth: number;
+      amountEtb: number;
+      paymentMethod: MewachoPaymentMethod;
+      paidAt?: string;
+      transactionRef?: string;
+      notes?: string;
+    },
+    receiptFile: File | null,
+  ): Promise<{ contribution: MewachoContributionDto }> => {
+    if (receiptFile) {
+      const presign = await apiRequest<PresignUploadResponse>(
+        '/deacon/mewacho/presign-upload',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            mimeType: receiptFile.type || 'application/octet-stream',
+            fileSizeBytes: receiptFile.size,
+          }),
+        },
+      );
+      if (
+        presign.mode === 'presigned' &&
+        presign.uploadUrl &&
+        presign.objectKey
+      ) {
+        await putFileToPresignedUrl(
+          presign.uploadUrl,
+          receiptFile,
+          presign.requiredHeaders,
+        );
+        return apiRequest<{ contribution: MewachoContributionDto }>(
+          '/deacon/mewacho',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              ...payload,
+              receiptObjectKey: presign.objectKey,
+            }),
+          },
+        );
+      }
+    }
+
+    const fd = new FormData();
+    fd.set('ethiopianYear', String(payload.ethiopianYear));
+    fd.set('ethiopianMonth', String(payload.ethiopianMonth));
+    fd.set('amountEtb', String(payload.amountEtb));
+    fd.set('paymentMethod', payload.paymentMethod);
+    if (payload.paidAt) fd.set('paidAt', payload.paidAt);
+    if (payload.transactionRef) fd.set('transactionRef', payload.transactionRef);
+    if (payload.notes) fd.set('notes', payload.notes);
+    if (receiptFile) fd.set('receipt', receiptFile);
+    return mewachoApi.submitPayment(fd);
+  },
   submitPayment: async (formData: FormData) => {
     const headers = new Headers();
     if (accessTokenMemory) {
@@ -699,15 +830,32 @@ export const mewachoApi = {
     return payload as { contribution: MewachoContributionDto };
   },
   fetchReceiptBlob: async (id: string, scope: 'deacon' | 'admin'): Promise<{ url: string; contentType: string }> => {
+    const endpoint =
+      scope === 'admin'
+        ? `/admin/finance/contributions/${id}/receipt`
+        : `/deacon/mewacho/${id}/receipt`;
+    try {
+      const signed = await apiRequest<{
+        url: string | null;
+        contentType?: string;
+      }>(`${endpoint}?format=url`);
+      if (signed.url) {
+        return {
+          url: signed.url,
+          contentType: signed.contentType || 'image/jpeg',
+        };
+      }
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status < 500) {
+        throw err;
+      }
+    }
+
     const headers = new Headers();
     if (accessTokenMemory) {
       headers.set('Authorization', `Bearer ${accessTokenMemory}`);
     }
-    const endpoint =
-      scope === 'admin'
-        ? `/api/admin/finance/contributions/${id}/receipt`
-        : `/api/deacon/mewacho/${id}/receipt`;
-    const res = await fetch(endpoint, { headers, credentials: 'include' });
+    const res = await fetch(`/api${endpoint}`, { headers, credentials: 'include' });
     if (!res.ok) {
       throw new ApiClientError(res.status, 'RECEIPT_ERROR', 'Unable to load receipt');
     }
@@ -1029,6 +1177,59 @@ export const adminApi = {
     ),
   getLibrary: () =>
     apiRequest<{ resources: LiturgicalResourceDto[] }>('/admin/library'),
+  uploadLibraryFileDirectOrMultipart: async (
+    metadata: {
+      titleAmharic: string;
+      titleEnglish: string;
+      description?: string | null;
+      category: LiturgicalCategory;
+      isPublished: boolean;
+    },
+    file: File,
+    onProgress?: (percent: number) => void,
+  ): Promise<{ resource: LiturgicalResourceDto }> => {
+    const presign = await apiRequest<PresignUploadResponse>(
+      '/admin/library/presign-upload',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          mimeType: file.type || 'application/octet-stream',
+          fileSizeBytes: file.size,
+        }),
+      },
+    );
+
+    if (
+      presign.mode === 'presigned' &&
+      presign.uploadUrl &&
+      presign.objectKey
+    ) {
+      await putFileToPresignedUrl(
+        presign.uploadUrl,
+        file,
+        presign.requiredHeaders,
+        onProgress,
+      );
+      return apiRequest<{ resource: LiturgicalResourceDto }>('/admin/library', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...metadata,
+          objectKey: presign.objectKey,
+        }),
+      });
+    }
+
+    const formData = new FormData();
+    formData.append('titleAmharic', metadata.titleAmharic);
+    formData.append('titleEnglish', metadata.titleEnglish);
+    formData.append('category', metadata.category);
+    if (metadata.description) {
+      formData.append('description', metadata.description);
+    }
+    formData.append('isPublished', String(metadata.isPublished));
+    formData.append('file', file);
+    return adminApi.uploadLibraryResource(formData, onProgress);
+  },
   uploadLibraryResource: (
     formData: FormData,
     onProgress?: (percent: number) => void,
