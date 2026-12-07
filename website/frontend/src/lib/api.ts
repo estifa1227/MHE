@@ -431,11 +431,17 @@ function putFileToPresignedUrl(
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve();
       } else {
+        const bodyText = xhr.responseText || '';
+        const isExpired =
+          xhr.status === 403 &&
+          (/expired/i.test(bodyText) || /ExpiredToken/i.test(bodyText));
         reject(
           new ApiClientError(
             xhr.status,
-            'STORAGE_UPLOAD_FAILED',
-            `Cloud storage upload failed (HTTP ${xhr.status})`,
+            isExpired ? 'PRESIGNED_UPLOAD_EXPIRED' : 'STORAGE_UPLOAD_FAILED',
+            isExpired
+              ? 'Upload link expired before transfer finished. Click retry to request a fresh upload link.'
+              : `Cloud storage upload failed (HTTP ${xhr.status})`,
           ),
         );
       }
@@ -453,6 +459,67 @@ function putFileToPresignedUrl(
   });
 }
 
+let refreshInFlight: Promise<string | null> | null = null;
+
+async function refreshAccessTokenSilently(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = (await res.json().catch(() => null)) as {
+          accessToken?: string;
+        } | null;
+        if (data?.accessToken) {
+          accessTokenMemory = data.accessToken;
+          return data.accessToken;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
+const NO_AUTO_REFRESH_PATHS = new Set([
+  '/auth/refresh',
+  '/auth/login',
+  '/auth/register',
+  '/auth/logout',
+]);
+
+async function fetchWithAuthRetry(
+  url: string,
+  options: RequestInit = {},
+  allowRefresh = true,
+): Promise<Response> {
+  const send = () => {
+    const headers = new Headers(options.headers);
+    if (accessTokenMemory) {
+      headers.set('Authorization', `Bearer ${accessTokenMemory}`);
+    }
+    return fetch(url, {
+      ...options,
+      headers,
+      credentials: 'include',
+    });
+  };
+
+  const res = await send();
+  if (res.status === 401 && allowRefresh) {
+    const newToken = await refreshAccessTokenSilently();
+    if (newToken) {
+      return send();
+    }
+  }
+  return res;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -461,15 +528,12 @@ export async function apiRequest<T>(
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  if (accessTokenMemory && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${accessTokenMemory}`);
-  }
 
-  const res = await fetch(`/api${path}`, {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
+  const res = await fetchWithAuthRetry(
+    `/api${path}`,
+    { ...options, headers },
+    !NO_AUTO_REFRESH_PATHS.has(path),
+  );
 
   const payload = (await res.json().catch(() => ({}))) as {
     error?: { code?: string; message?: string };
@@ -563,30 +627,41 @@ export const deaconApi = {
   getLibraryFileAccess: async (
     id: string,
     download = false,
-  ): Promise<{ url: string; mimeType: string; isBlob: boolean }> => {
+  ): Promise<{
+    url: string;
+    mimeType: string;
+    isBlob: boolean;
+    expiresInSeconds: number | null;
+    expiresAt: string | null;
+  }> => {
     const res = await apiRequest<{
       url: string | null;
       mimeType: string;
       fileSizeBytes?: number;
+      expiresInSeconds?: number;
+      expiresAt?: string;
     }>(`/deacon/library/${id}/file?format=url${download ? '&download=1' : ''}`);
     if (res.url) {
-      return { url: res.url, mimeType: res.mimeType, isBlob: false };
+      return {
+        url: res.url,
+        mimeType: res.mimeType,
+        isBlob: false,
+        expiresInSeconds: res.expiresInSeconds ?? 3600,
+        expiresAt: res.expiresAt ?? null,
+      };
     }
     const blob = await deaconApi.fetchLibraryFileBlob(id, download);
     return {
       url: URL.createObjectURL(blob),
       mimeType: blob.type || res.mimeType,
       isBlob: true,
+      expiresInSeconds: null,
+      expiresAt: null,
     };
   },
   fetchLibraryFileBlob: async (id: string, download = false): Promise<Blob> => {
-    const headers = new Headers();
-    if (accessTokenMemory) {
-      headers.set('Authorization', `Bearer ${accessTokenMemory}`);
-    }
-    const res = await fetch(
+    const res = await fetchWithAuthRetry(
       `/api/deacon/library/${id}/file${download ? '?download=1' : ''}`,
-      { headers, credentials: 'include' },
     );
     if (!res.ok) {
       const payload = (await res.json().catch(() => ({}))) as {
@@ -851,11 +926,7 @@ export const mewachoApi = {
       }
     }
 
-    const headers = new Headers();
-    if (accessTokenMemory) {
-      headers.set('Authorization', `Bearer ${accessTokenMemory}`);
-    }
-    const res = await fetch(`/api${endpoint}`, { headers, credentials: 'include' });
+    const res = await fetchWithAuthRetry(`/api${endpoint}`);
     if (!res.ok) {
       throw new ApiClientError(res.status, 'RECEIPT_ERROR', 'Unable to load receipt');
     }

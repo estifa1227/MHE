@@ -42,3 +42,7 @@ services:
         sync: false
       - key: B2_APPLICATION_KEY
         sync: false
+      - key: B2_PRESIGN_UPLOAD_EXPIRES_SECONDS
+        value: "900"
+      - key: B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS
+        value: "3600"

@@ -265,6 +265,7 @@ deaconRouter.get(
             mimeType: signed.contentType,
             fileSizeBytes: signed.fileSizeBytes,
             expiresInSeconds: signed.expiresInSeconds,
+            expiresAt: signed.expiresAt,
           });
           return;
         }
@@ -545,6 +546,7 @@ deaconRouter.get(
             url: signed.url,
             contentType: signed.contentType,
             expiresInSeconds: signed.expiresInSeconds,
+            expiresAt: signed.expiresAt,
           });
           return;
         }

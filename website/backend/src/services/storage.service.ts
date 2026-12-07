@@ -9,7 +9,11 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { env } from '../config/env.js';
+import {
+  PresignDownloadExpiresSchema,
+  PresignUploadExpiresSchema,
+  env,
+} from '../config/env.js';
 import { BadRequestError, NotFoundError } from '../lib/errors.js';
 import {
   LIBRARY_UPLOAD_DIR,
@@ -106,6 +110,23 @@ export interface PresignedUploadResult {
     'Content-Type': string;
   };
   expiresInSeconds: number;
+  expiresAt: string;
+}
+
+export function resolveUploadExpiresSeconds(): number {
+  const raw = process.env.B2_PRESIGN_UPLOAD_EXPIRES_SECONDS;
+  if (raw !== undefined && raw !== '') {
+    return PresignUploadExpiresSchema.parse(raw);
+  }
+  return env.B2_PRESIGN_UPLOAD_EXPIRES_SECONDS;
+}
+
+export function resolveDownloadExpiresSeconds(): number {
+  const raw = process.env.B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS;
+  if (raw !== undefined && raw !== '') {
+    return PresignDownloadExpiresSchema.parse(raw);
+  }
+  return env.B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS;
 }
 
 export async function createPresignedUploadUrl(params: {
@@ -124,8 +145,9 @@ export async function createPresignedUploadUrl(params: {
     ContentLength: params.contentLength,
   });
 
-  const expiresIn = env.B2_PRESIGN_UPLOAD_EXPIRES_SECONDS;
+  const expiresIn = resolveUploadExpiresSeconds();
   const uploadUrl = await getSignedUrl(client, command, { expiresIn });
+  const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
 
   return {
     objectKey,
@@ -135,6 +157,7 @@ export async function createPresignedUploadUrl(params: {
       'Content-Type': params.contentType,
     },
     expiresInSeconds: expiresIn,
+    expiresAt,
   };
 }
 
@@ -184,6 +207,7 @@ export async function createPresignedDownloadUrl(params: {
   contentType: string;
   fileSizeBytes: number;
   expiresInSeconds: number;
+  expiresAt: string;
 }> {
   const safeKey = assertSafeB2ObjectKey(params.key);
   const head = await headB2Object(safeKey);
@@ -206,14 +230,16 @@ export async function createPresignedDownloadUrl(params: {
     ResponseContentDisposition: `${dispositionType}; filename="${safeFilename}"`,
   });
 
-  const expiresIn = env.B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS;
+  const expiresIn = resolveDownloadExpiresSeconds();
   const url = await getSignedUrl(client, command, { expiresIn });
+  const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
 
   return {
     url,
     contentType,
     fileSizeBytes: head.contentLength,
     expiresInSeconds: expiresIn,
+    expiresAt,
   };
 }
 

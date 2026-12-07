@@ -33,6 +33,20 @@ const OriginListSchema = z
     { message: 'FRONTEND_ORIGIN must be a valid URL or comma-separated URLs' },
   );
 
+export const PresignUploadExpiresSchema = z.coerce
+  .number()
+  .int()
+  .min(60)
+  .max(3600)
+  .default(900);
+
+export const PresignDownloadExpiresSchema = z.coerce
+  .number()
+  .int()
+  .min(60)
+  .max(86400)
+  .default(3600);
+
 const EnvSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
@@ -65,18 +79,8 @@ const EnvSchema = z.object({
   B2_BUCKET_NAME: z.string().trim().min(1).optional(),
   B2_KEY_ID: z.string().trim().min(1).optional(),
   B2_APPLICATION_KEY: z.string().trim().min(1).optional(),
-  B2_PRESIGN_UPLOAD_EXPIRES_SECONDS: z.coerce
-    .number()
-    .int()
-    .min(60)
-    .max(900)
-    .default(300),
-  B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS: z.coerce
-    .number()
-    .int()
-    .min(30)
-    .max(900)
-    .default(180),
+  B2_PRESIGN_UPLOAD_EXPIRES_SECONDS: PresignUploadExpiresSchema,
+  B2_PRESIGN_DOWNLOAD_EXPIRES_SECONDS: PresignDownloadExpiresSchema,
 }).superRefine((data, ctx) => {
   const b2Fields = [
     ['B2_ENDPOINT', data.B2_ENDPOINT],

@@ -67,6 +67,12 @@ function formatCategoryLabel(category: string, lang: 'en' | 'am'): string {
   return lang === 'am' ? found.labelAm : found.labelEn;
 }
 
+function computeRenewalDelayMs(expiresInSeconds: number | null): number | null {
+  if (!expiresInSeconds || expiresInSeconds <= 0) return null;
+  const leadSeconds = Math.min(120, Math.floor(expiresInSeconds * 0.25));
+  return Math.max(15_000, (expiresInSeconds - leadSeconds) * 1000);
+}
+
 function InlineAudioPlayer({
   resource,
   onDownload,
@@ -78,11 +84,18 @@ function InlineAudioPlayer({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [mediaIsBlob, setMediaIsBlob] = useState(false);
+  const [expiresInSeconds, setExpiresInSeconds] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  const renewingRef = useRef(false);
+  const retryCountRef = useRef(0);
+  const pendingRestoreRef = useRef<{ time: number; shouldPlay: boolean } | null>(
+    null,
+  );
 
   useEffect(() => {
     return () => {
@@ -90,26 +103,52 @@ function InlineAudioPlayer({
     };
   }, [mediaUrl, mediaIsBlob]);
 
+  const renewAudioUrl = async (preservePlayback: boolean) => {
+    if (renewingRef.current) return;
+    renewingRef.current = true;
+    try {
+      const el = audioRef.current;
+      if (preservePlayback && el) {
+        pendingRestoreRef.current = {
+          time: el.currentTime || currentTime,
+          shouldPlay: !el.paused || playing,
+        };
+      }
+      const access = await deaconApi.getLibraryFileAccess(resource.id);
+      setMediaUrl(access.url);
+      setMediaIsBlob(access.isBlob);
+      setExpiresInSeconds(access.expiresInSeconds);
+      setError(null);
+    } catch (err) {
+      pendingRestoreRef.current = null;
+      setError(
+        err instanceof ApiClientError
+          ? err.message
+          : t('Unable to load audio', 'ድምፁን መጫን አልተቻለም'),
+      );
+    } finally {
+      renewingRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!mediaUrl || mediaIsBlob) return;
+    const delayMs = computeRenewalDelayMs(expiresInSeconds);
+    if (!delayMs) return;
+    const timer = window.setTimeout(() => {
+      void renewAudioUrl(true);
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [mediaUrl, mediaIsBlob, expiresInSeconds, resource.id]);
+
   const togglePlay = async () => {
     setError(null);
     if (!mediaUrl) {
       setLoading(true);
-      try {
-        const access = await deaconApi.getLibraryFileAccess(resource.id);
-        setMediaUrl(access.url);
-        setMediaIsBlob(access.isBlob);
-        setTimeout(() => {
-          void audioRef.current?.play();
-        }, 40);
-      } catch (err) {
-        setError(
-          err instanceof ApiClientError
-            ? err.message
-            : t('Unable to load audio', 'ድምፁን መጫን አልተቻለም'),
-        );
-      } finally {
-        setLoading(false);
-      }
+      retryCountRef.current = 0;
+      pendingRestoreRef.current = { time: 0, shouldPlay: true };
+      await renewAudioUrl(false);
+      setLoading(false);
       return;
     }
 
@@ -122,6 +161,21 @@ function InlineAudioPlayer({
     }
   };
 
+  const handleAudioError = () => {
+    if (mediaIsBlob || retryCountRef.current >= 2) {
+      setPlaying(false);
+      setError(
+        t(
+          'Audio stream failed or expired. Click Retry to reload from where you left off.',
+          'የድምፅ ማጫወቻው ተቋርጧል። ካቆሙበት ለመቀጠል «እንደገና ሞክር» የሚለውን ይጫኑ።',
+        ),
+      );
+      return;
+    }
+    retryCountRef.current += 1;
+    void renewAudioUrl(true);
+  };
+
   return (
     <div className="mt-3 rounded-xl border border-parchment-300 bg-parchment-100 p-3 space-y-2">
       {mediaUrl && (
@@ -131,8 +185,23 @@ function InlineAudioPlayer({
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
+          onError={handleAudioError}
           onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+          onLoadedMetadata={(e) => {
+            const audio = e.currentTarget;
+            setDuration(audio.duration);
+            retryCountRef.current = 0;
+            const restore = pendingRestoreRef.current;
+            if (restore) {
+              pendingRestoreRef.current = null;
+              if (restore.time > 0 && restore.time < audio.duration) {
+                audio.currentTime = restore.time;
+              }
+              if (restore.shouldPlay) {
+                void audio.play().catch(() => {});
+              }
+            }
+          }}
         />
       )}
 
@@ -177,7 +246,21 @@ function InlineAudioPlayer({
         </button>
       </div>
 
-      {error && <p className="text-xs text-red-700">{error}</p>}
+      {error && (
+        <div className="flex items-center justify-between gap-2 text-xs text-red-700">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => {
+              retryCountRef.current = 0;
+              void renewAudioUrl(true);
+            }}
+            className="shrink-0 rounded-lg border border-red-300 bg-white px-2.5 py-1 font-semibold text-red-800 hover:bg-red-50"
+          >
+            {t('Retry', 'እንደገና ሞክር')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -192,13 +275,21 @@ export function DeaconLibraryPage() {
     resource: LiturgicalResourceDto;
     url: string;
     isBlob: boolean;
+    expiresInSeconds: number | null;
   } | null>(null);
   const [videoPreview, setVideoPreview] = useState<{
     resource: LiturgicalResourceDto;
     url: string;
     isBlob: boolean;
+    expiresInSeconds: number | null;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoRestoreRef = useRef<{ time: number; shouldPlay: boolean } | null>(
+    null,
+  );
+  const videoRetryCountRef = useRef(0);
+  const videoRenewingRef = useRef(false);
 
   useEffect(() => {
     setLoading(true);
@@ -220,6 +311,71 @@ export function DeaconLibraryPage() {
       if (videoPreview?.isBlob) URL.revokeObjectURL(videoPreview.url);
     };
   }, [videoPreview]);
+
+  const renewVideoPreview = async (resource: LiturgicalResourceDto, preserve: boolean) => {
+    if (videoRenewingRef.current) return;
+    videoRenewingRef.current = true;
+    try {
+      const el = videoRef.current;
+      if (preserve && el) {
+        videoRestoreRef.current = {
+          time: el.currentTime || 0,
+          shouldPlay: !el.paused,
+        };
+      }
+      const access = await deaconApi.getLibraryFileAccess(resource.id, false);
+      setVideoPreview({
+        resource,
+        url: access.url,
+        isBlob: access.isBlob,
+        expiresInSeconds: access.expiresInSeconds,
+      });
+      setError(null);
+    } catch (err) {
+      videoRestoreRef.current = null;
+      setError(
+        err instanceof ApiClientError
+          ? err.message
+          : t('Unable to renew video link', 'የቪዲዮ ማጫወቻ ሊንኩን ማደስ አልተቻለም'),
+      );
+    } finally {
+      videoRenewingRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!videoPreview || videoPreview.isBlob) return;
+    const delayMs = computeRenewalDelayMs(videoPreview.expiresInSeconds);
+    if (!delayMs) return;
+    const timer = window.setTimeout(() => {
+      void renewVideoPreview(videoPreview.resource, true);
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [videoPreview]);
+
+  useEffect(() => {
+    if (!pdfPreview || pdfPreview.isBlob) return;
+    const delayMs = computeRenewalDelayMs(pdfPreview.expiresInSeconds);
+    if (!delayMs) return;
+    const timer = window.setTimeout(() => {
+      void deaconApi
+        .getLibraryFileAccess(pdfPreview.resource.id, false)
+        .then((access) => {
+          setPdfPreview((curr) =>
+            curr && curr.resource.id === pdfPreview.resource.id
+              ? {
+                  resource: curr.resource,
+                  url: access.url,
+                  isBlob: access.isBlob,
+                  expiresInSeconds: access.expiresInSeconds,
+                }
+              : curr,
+          );
+        })
+        .catch(() => {});
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [pdfPreview]);
 
   const handleDownload = async (resource: LiturgicalResourceDto) => {
     setError(null);
@@ -247,7 +403,12 @@ export function DeaconLibraryPage() {
     setError(null);
     try {
       const access = await deaconApi.getLibraryFileAccess(resource.id, false);
-      setPdfPreview({ resource, url: access.url, isBlob: access.isBlob });
+      setPdfPreview({
+        resource,
+        url: access.url,
+        isBlob: access.isBlob,
+        expiresInSeconds: access.expiresInSeconds,
+      });
     } catch (err) {
       setError(
         err instanceof ApiClientError
@@ -259,9 +420,16 @@ export function DeaconLibraryPage() {
 
   const openVideoPlayer = async (resource: LiturgicalResourceDto) => {
     setError(null);
+    videoRetryCountRef.current = 0;
+    videoRestoreRef.current = null;
     try {
       const access = await deaconApi.getLibraryFileAccess(resource.id, false);
-      setVideoPreview({ resource, url: access.url, isBlob: access.isBlob });
+      setVideoPreview({
+        resource,
+        url: access.url,
+        isBlob: access.isBlob,
+        expiresInSeconds: access.expiresInSeconds,
+      });
     } catch (err) {
       setError(
         err instanceof ApiClientError
@@ -269,6 +437,21 @@ export function DeaconLibraryPage() {
           : t('Unable to load video', 'ቪዲዮውን መጫን አልተቻለም'),
       );
     }
+  };
+
+  const handleVideoError = () => {
+    if (!videoPreview) return;
+    if (videoPreview.isBlob || videoRetryCountRef.current >= 2) {
+      setError(
+        t(
+          'Video playback was interrupted or the stream link expired. Click Retry Video to continue from where you paused.',
+          'የቪዲዮ ማጫወቻው ተቋርጧል። ካቆሙበት ለመቀጠል «እንደገና ሞክር» የሚለውን ይጫኑ።',
+        ),
+      );
+      return;
+    }
+    videoRetryCountRef.current += 1;
+    void renewVideoPreview(videoPreview.resource, true);
   };
 
   return (
@@ -321,9 +504,22 @@ export function DeaconLibraryPage() {
         ))}
       </div>
 
+      {/* Video Playback Error + Retry */}
       {error && (
-        <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs text-red-800">
-          {error}
+        <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs text-red-800 flex items-center justify-between gap-2">
+          <span>{error}</span>
+          {videoPreview && (
+            <button
+              type="button"
+              onClick={() => {
+                videoRetryCountRef.current = 0;
+                void renewVideoPreview(videoPreview.resource, true);
+              }}
+              className="shrink-0 rounded-lg border border-red-300 bg-white px-2.5 py-1 font-semibold text-red-800 hover:bg-red-100"
+            >
+              {t('Retry Video', 'እንደገና ሞክር')}
+            </button>
+          )}
         </div>
       )}
 
@@ -378,8 +574,24 @@ export function DeaconLibraryPage() {
             </button>
           </div>
           <video
+            ref={videoRef}
             src={videoPreview.url}
             controls
+            onError={handleVideoError}
+            onLoadedMetadata={(e) => {
+              const video = e.currentTarget;
+              videoRetryCountRef.current = 0;
+              const restore = videoRestoreRef.current;
+              if (restore) {
+                videoRestoreRef.current = null;
+                if (restore.time > 0 && restore.time < video.duration) {
+                  video.currentTime = restore.time;
+                }
+                if (restore.shouldPlay) {
+                  void video.play().catch(() => {});
+                }
+              }
+            }}
             className="w-full max-h-[460px] rounded-xl bg-black"
           />
         </div>
