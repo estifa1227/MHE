@@ -26,9 +26,14 @@ function displayName(user: {
   });
 }
 
+export type TelegramBotBackendClient = Pick<
+  BackendInternalClient,
+  'linkAccount' | 'getMe' | 'getUpcomingZikrTera'
+>;
+
 async function handleLinkFlow(
   ctx: Context,
-  client: BackendInternalClient,
+  client: TelegramBotBackendClient,
   rawCode: string,
 ): Promise<void> {
   if (!ctx.from || !ctx.chat) return;
@@ -66,7 +71,7 @@ async function handleLinkFlow(
 
 export function createMahbereBot(
   token: string,
-  client: BackendInternalClient,
+  client: TelegramBotBackendClient,
 ): Bot {
   const bot = new Bot(token);
 

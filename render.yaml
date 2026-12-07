@@ -6,7 +6,7 @@ services:
     name: mahbere-estifanos-api
     runtime: node
     plan: free
-    buildCommand: npm ci --include=dev && npm run build -w @mahbere/shared && npm run prisma:generate -w @mahbere/backend && npm run build -w @mahbere/backend
+    buildCommand: npm ci --include=dev && npm run build -w @mahbere/shared && npm run build -w @mahbere/telegram-bot && npm run prisma:generate -w @mahbere/backend && npm run build -w @mahbere/backend
     startCommand: npm run start -w @mahbere/backend
     healthCheckPath: /health
     envVars:
@@ -31,6 +31,8 @@ services:
       - key: BOT_INTERNAL_API_KEY
         sync: false
       - key: BOT_HMAC_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: B2_ENDPOINT
         sync: false

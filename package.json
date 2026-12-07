@@ -7,7 +7,8 @@
     "website/shared",
     "website/backend",
     "website/frontend",
-    "telegram-bot"
+    "telegram-bot",
+    "workers/telegram-webhook"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",

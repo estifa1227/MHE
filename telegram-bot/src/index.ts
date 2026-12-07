@@ -33,12 +33,20 @@ const timer = setInterval(async () => {
 async function shutdown(signal: string): Promise<void> {
   console.log(`Received ${signal}. Stopping Telegram bot...`);
   clearInterval(timer);
-  await bot.stop();
+  if (env.TELEGRAM_POLLING_ENABLED) {
+    await bot.stop();
+  }
   process.exit(0);
 }
 
 process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
-console.log(`Starting ${MAHBERE_BRANDING.fullNameEn} Amharic Telegram Bot...`);
-bot.start();
+if (env.TELEGRAM_POLLING_ENABLED) {
+  console.log(`Starting ${MAHBERE_BRANDING.fullNameEn} Amharic Telegram Bot (long polling)...`);
+  bot.start();
+} else {
+  console.log(
+    `${MAHBERE_BRANDING.fullNameEn} Telegram polling is disabled (TELEGRAM_POLLING_ENABLED=false); dispatch loop remains active.`,
+  );
+}

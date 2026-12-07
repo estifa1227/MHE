@@ -1,0 +1,15 @@
+name = "mahbere-telegram-webhook"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[vars]
+# Update BACKEND_URL to your deployed Render Express API base URL.
+BACKEND_URL = "https://mahbere-estifanos-api.onrender.com"
+BACKEND_TIMEOUT_MS = "45000"
+MAX_BODY_BYTES = "262144"
+
+# Set sensitive credentials via Cloudflare Worker secrets (NEVER commit real secrets):
+#   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
+#   npx wrangler secret put BOT_INTERNAL_API_KEY
+#   npx wrangler secret put BOT_HMAC_SECRET

@@ -163,4 +163,96 @@ describe('Telegram Bot (Amharic-Only & Signed Internal Client)', () => {
     expect(sentReplies[0]!.text).toContain('ዲ/ን ዳዊት');
     expect(sentReplies[0]!.text).toContain('በተሳካ ሁኔታ ተገናኝቷል');
   });
+
+  it('handles /start, /help, /status, /zikr commands and polling env flag', async () => {
+    const { loadBotEnv } = await import('../src/config/env.js');
+    const getMe = vi.fn().mockResolvedValueOnce({
+      linked: false,
+      authorized: false,
+      user: null,
+    }).mockResolvedValueOnce({
+      linked: true,
+      authorized: true,
+      user: {
+        id: 'u1',
+        fullName: 'Deacon Dawit',
+        fullNameAm: 'ዲያቆን ዳዊት',
+        role: 'DEACON',
+        status: 'APPROVED',
+        telegramNotificationsEnabled: true,
+      },
+    });
+    const getUpcomingZikrTera = vi.fn().mockResolvedValueOnce({
+      authorized: true,
+      upcoming: null,
+    });
+
+    const mockClient = {
+      linkAccount: vi.fn(),
+      getMe,
+      getUpcomingZikrTera,
+    } as unknown as BackendInternalClient;
+
+    const bot = createMahbereBot('123456:TEST_TOKEN', mockClient);
+    bot.botInfo = {
+      id: 999,
+      is_bot: true,
+      first_name: 'MahbereBot',
+      username: 'mahbere_test_bot',
+      can_join_groups: true,
+      can_read_all_group_messages: false,
+      supports_inline_queries: false,
+      can_connect_to_business: false,
+      has_main_web_app: false,
+    };
+
+    const replies: string[] = [];
+    bot.api.config.use(async (_prev, method, payload) => {
+      if (method === 'sendMessage') {
+        const p = payload as { chat_id: number | string; text: string };
+        replies.push(p.text);
+        return {
+          ok: true,
+          result: {
+            message_id: replies.length,
+            date: Math.floor(Date.now() / 1000),
+            chat: { id: Number(p.chat_id), type: 'private' },
+            text: p.text,
+          },
+        } as never;
+      }
+      return { ok: true, result: true } as never;
+    });
+
+    const sendCmd = (id: number, text: string) =>
+      bot.handleUpdate({
+        update_id: id,
+        message: {
+          message_id: id,
+          date: Math.floor(Date.now() / 1000),
+          chat: { id: 55555, type: 'private', first_name: 'Dawit' },
+          from: { id: 55555, is_bot: false, first_name: 'Dawit' },
+          text,
+          entities: [{ offset: 0, length: text.length, type: 'bot_command' }],
+        },
+      });
+
+    await sendCmd(1, '/start');
+    await sendCmd(2, '/help');
+    await sendCmd(3, '/status');
+    await sendCmd(4, '/zikr');
+
+    expect(replies[0]).toContain('/link');
+    expect(replies[1]).toContain('/zikr');
+    expect(replies[2]).toContain('ዲ/ን ዳዊት');
+    expect(replies[3]).toContain('የተረጋገጠ የሚቀጥል የዝክር ተራ መርሐ ግብር የለም');
+
+    const disabledPollingEnv = loadBotEnv({
+      TELEGRAM_BOT_TOKEN: '123456:TEST_TOKEN',
+      BOT_INTERNAL_API_KEY: 'a'.repeat(32),
+      BOT_HMAC_SECRET: 'b'.repeat(32),
+      TELEGRAM_POLLING_ENABLED: 'false',
+    });
+    expect(disabledPollingEnv.TELEGRAM_POLLING_ENABLED).toBe(false);
+  });
 });
