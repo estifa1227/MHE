@@ -1,0 +1,20 @@
+# Local Cloudflare Worker Development Variables (Placeholders Only)
+# Copy to .dev.vars for local `wrangler dev` testing. NEVER commit `.dev.vars` or real secrets.
+
+# Random 32+ char secret passed to Telegram setWebhook (`secret_token` parameter)
+TELEGRAM_WEBHOOK_SECRET=replace-with-random-telegram-webhook-secret-token
+
+# Render / local Express backend base URL (worker posts to /api/internal/telegram/webhook)
+BACKEND_URL=http://localhost:4000
+
+# Must match Render backend internal bot auth secrets (minimum 32 characters each)
+BOT_INTERNAL_API_KEY=replace-with-minimum-32-character-internal-api-key
+BOT_HMAC_SECRET=replace-with-minimum-32-character-hmac-secret
+
+# Optional tuning overrides
+BACKEND_TIMEOUT_MS=45000
+MAX_BODY_BYTES=262144
+
+# Note: TELEGRAM_BOT_TOKEN is required on the Render backend (to send Telegram replies via
+# grammY) and for the operator's Telegram setWebhook / getWebhookInfo / deleteWebhook commands.
+# Keep TELEGRAM_BOT_TOKEN in Render env vars / operator shell only — do not expose to frontend.

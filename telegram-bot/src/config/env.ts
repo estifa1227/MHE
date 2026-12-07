@@ -22,6 +22,10 @@ const BotEnvSchema = z.object({
     .min(5000)
     .max(3_600_000)
     .default(60_000),
+  TELEGRAM_POLLING_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
 });
 
 export type BotEnv = z.infer<typeof BotEnvSchema>;

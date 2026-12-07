@@ -156,6 +156,107 @@ export async function verifyAndLinkTelegramAccount(input: {
   };
 }
 
+export async function getTelegramBotMemberStatus(telegramUserId: string) {
+  const link = await prisma.telegramLink.findUnique({
+    where: { telegramUserId },
+    include: {
+      user: {
+        select: {
+          id: true,
+          fullName: true,
+          fullNameAm: true,
+          title: true,
+          titleAm: true,
+          role: true,
+          status: true,
+          telegramNotificationsEnabled: true,
+        },
+      },
+    },
+  });
+
+  if (!link || !link.isActive) {
+    return { linked: false, authorized: false, user: null };
+  }
+
+  return {
+    linked: true,
+    authorized: link.user.status === AccountStatus.APPROVED,
+    user: link.user,
+  };
+}
+
+export async function getUpcomingZikrTeraForTelegramUser(
+  telegramUserId: string,
+) {
+  const link = await prisma.telegramLink.findUnique({
+    where: { telegramUserId },
+    include: {
+      user: { select: { id: true, status: true } },
+    },
+  });
+
+  if (!link || !link.isActive) {
+    return { authorized: false, reason: 'UNLINKED', upcoming: null };
+  }
+
+  if (link.user.status !== AccountStatus.APPROVED) {
+    return {
+      authorized: false,
+      reason: link.user.status,
+      upcoming: null,
+    };
+  }
+
+  const todayUtc = new Date(
+    `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
+  );
+  const event = await prisma.zikrTeraEvent.findFirst({
+    where: {
+      status: ZikrTeraStatus.CONFIRMED,
+      scheduledGregorianDate: { gte: todayUtc },
+    },
+    orderBy: { scheduledGregorianDate: 'asc' },
+    include: {
+      assignments: {
+        orderBy: { slotNumber: 'asc' },
+        include: {
+          deacon: {
+            select: {
+              id: true,
+              fullName: true,
+              fullNameAm: true,
+              title: true,
+              titleAm: true,
+              role: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!event) {
+    return { authorized: true, upcoming: null };
+  }
+
+  const isAssigned = event.assignments.some(
+    (a) => a.deaconId === link.user.id,
+  );
+  return {
+    authorized: true,
+    upcoming: {
+      ...formatZikrTeraResponse(event),
+      isCurrentUserAssigned: isAssigned,
+      coServants: isAssigned
+        ? event.assignments
+            .filter((a) => a.deaconId !== link.user.id)
+            .map((a) => a.deacon)
+        : [],
+    },
+  };
+}
+
 export async function recordSkippedUnlinkedForZikrTera(zikrTeraId: string) {
   const unlinkedMembers = await prisma.user.findMany({
     where: {

@@ -70,6 +70,11 @@ const EnvSchema = z.object({
   BOT_HMAC_SECRET: z
     .string()
     .min(32, 'BOT_HMAC_SECRET must be at least 32 characters'),
+  TELEGRAM_BOT_TOKEN: z
+    .string()
+    .trim()
+    .min(10, 'TELEGRAM_BOT_TOKEN must be at least 10 characters when set')
+    .optional(),
   ENABLE_IN_PROCESS_SCHEDULER: z
     .enum(['true', 'false'])
     .default('true')
