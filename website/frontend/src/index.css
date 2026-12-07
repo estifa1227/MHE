@@ -1,0 +1,180 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --ink-700: 74 63 59;
+    --ink-800: 46 38 35;
+    --ink-900: 31 25 23;
+  }
+
+  .dark {
+    --ink-700: 184 175 166;
+    --ink-800: 224 216 206;
+    --ink-900: 245 240 232;
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  .dark body {
+    background-color: #12100e;
+    color: #f5f0e8;
+  }
+
+  /* Warm Ethiopian liturgical dark surface & text harmonization */
+  .dark .bg-parchment-100 {
+    background-color: #12100e !important;
+  }
+  .dark .bg-parchment-50,
+  .dark .bg-parchment-50\/95,
+  .dark .bg-parchment-50\/60,
+  .dark .bg-white {
+    background-color: #1c1917 !important;
+  }
+  .dark .bg-parchment-200,
+  .dark .bg-parchment-200\/70,
+  .dark .bg-parchment-200\/80 {
+    background-color: #25211e !important;
+  }
+  .dark .bg-parchment-100\/70 {
+    background-color: rgba(28, 25, 23, 0.75) !important;
+  }
+  .dark .from-parchment-100 {
+    --tw-gradient-from: #12100e var(--tw-gradient-from-position) !important;
+  }
+  .dark .via-parchment-100 {
+    --tw-gradient-via: #12100e var(--tw-gradient-via-position) !important;
+  }
+  .dark .to-parchment-200\/40,
+  .dark .to-parchment-200\/70 {
+    --tw-gradient-to: #181412 var(--tw-gradient-to-position) !important;
+  }
+  .dark .from-parchment-50 {
+    --tw-gradient-from: #1c1917 var(--tw-gradient-from-position) !important;
+  }
+  .dark .border-parchment-200,
+  .dark .border-parchment-300,
+  .dark .border-parchment-300\/90 {
+    border-color: #2e2925 !important;
+  }
+  .dark .hover\:bg-parchment-100:hover,
+  .dark .hover\:bg-parchment-200:hover,
+  .dark .hover\:bg-parchment-200\/80:hover {
+    background-color: #2b2622 !important;
+  }
+
+  /* Accessible headings & semantic status readability on dark surfaces */
+  .dark .text-burgundy-900 {
+    color: #f5f0e8 !important;
+  }
+  .dark .text-burgundy-800 {
+    color: #e5a9ad !important;
+  }
+  .dark .text-olive-800,
+  .dark .text-olive-900 {
+    color: #84d3a7 !important;
+  }
+  .dark .bg-olive-800\/10,
+  .dark .bg-olive-50 {
+    background-color: rgba(33, 66, 50, 0.35) !important;
+  }
+  .dark .text-amber-700,
+  .dark .text-amber-800,
+  .dark .text-amber-900 {
+    color: #fbbf24 !important;
+  }
+  .dark .bg-amber-50,
+  .dark .bg-amber-50\/70,
+  .dark .bg-amber-100 {
+    background-color: rgba(120, 53, 15, 0.35) !important;
+  }
+  .dark .text-red-700,
+  .dark .text-red-800 {
+    color: #fca5a5 !important;
+  }
+  .dark .bg-red-50,
+  .dark .bg-red-100 {
+    background-color: rgba(127, 29, 29, 0.35) !important;
+  }
+  .dark .border-red-300 {
+    border-color: rgba(248, 113, 113, 0.4) !important;
+  }
+  .dark .text-sacredGold-600 {
+    color: #d4a017 !important;
+  }
+
+  .dark input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  .dark select,
+  .dark textarea {
+    background-color: #14110f;
+    color: #f5f0e8;
+    border-color: #2e2925;
+  }
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #8f867d;
+  }
+}
+
+@layer utilities {
+  @keyframes heroFadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .hero-enter {
+    animation: heroFadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hero-enter-delay-1 {
+    animation-delay: 80ms;
+  }
+
+  .hero-enter-delay-2 {
+    animation-delay: 160ms;
+  }
+
+  .hero-enter-delay-3 {
+    animation-delay: 240ms;
+  }
+
+  .hero-enter-delay-4 {
+    animation-delay: 300ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-enter,
+    .hero-enter-delay-1,
+    .hero-enter-delay-2,
+    .hero-enter-delay-3,
+    .hero-enter-delay-4 {
+      animation: none;
+    }
+  }
+
+  .tilet-border {
+    background-image: repeating-linear-gradient(
+      90deg,
+      #6e1423 0px,
+      #6e1423 18px,
+      #c5962b 18px,
+      #c5962b 24px,
+      #214232 24px,
+      #214232 42px,
+      #c5962b 42px,
+      #c5962b 48px
+    );
+  }
+}

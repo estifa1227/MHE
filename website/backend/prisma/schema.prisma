@@ -1,0 +1,454 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PUBLIC
+  PENDING_DEACON
+  DEACON
+  ATTENDANCE_OFFICER
+  ADMIN
+}
+
+enum AccountStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum ZikrTeraStatus {
+  DRAFT
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+}
+
+enum NotificationDeliveryStatus {
+  SENT
+  FAILED
+  SKIPPED_UNLINKED
+}
+
+enum NotificationType {
+  ZIKR_TERA_ASSIGNMENT
+  ZIKR_TERA_REMINDER
+  ZIKR_TERA_ANNOUNCEMENT
+  PRIVATE_ANNOUNCEMENT
+  SYSTEM
+}
+
+enum ContentCategory {
+  ABOUT
+  MISSION
+  ACTIVITY
+  NEWS
+  GALLERY
+}
+
+enum MewachoPaymentMethod {
+  TELEBIRR
+  CBE_BIRR
+  CBE_BANK
+  MPESA
+  OTHER_BANK
+  CASH
+}
+
+enum MewachoStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+  PAID
+  PENDING
+  EXEMPT
+  OVERDUE
+}
+
+enum NotificationPriority {
+  HIGH
+  NORMAL
+}
+
+enum LiturgicalCategory {
+  METSAHFT
+  ZEMA
+  ZIK
+  MEZMUR
+  OTHER
+}
+
+enum LiturgicalMediaType {
+  PDF
+  AUDIO
+  VIDEO
+  EXTERNAL_LINK
+}
+
+enum YearlyCommitteeRole {
+  FINANCE_CONTROLLER
+  ATTENDANCE_CONTROLLER
+}
+
+enum YearlyCommitteeStatus {
+  ACTIVE
+  COMPLETED
+  REVOKED
+}
+
+model User {
+  id                           String        @id @default(uuid())
+  email                        String        @unique
+  passwordHash                 String
+  fullName                     String
+  fullNameAm                   String?
+  title                        String?
+  titleAm                      String?
+  phone                        String?
+  role                         Role          @default(PENDING_DEACON)
+  status                       AccountStatus @default(PENDING)
+  telegramNotificationsEnabled Boolean       @default(true)
+
+  // Public recognition fields (strictly curated by ADMIN; private fields never exposed publicly)
+  isPublicProfileVisible Boolean @default(false)
+  publicTitle            String?
+  publicTitleAm          String?
+  publicBio              String?
+  publicBioAm            String?
+  publicAchievements     String?
+  publicAchievementsAm   String?
+  avatarUrl              String?
+  serviceStartYear       Int?
+
+  approvedAt   DateTime?
+  approvedById String?
+  approvedBy   User?     @relation("UserApprovals", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedUsers User[]   @relation("UserApprovals")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  refreshTokens         RefreshToken[]
+  telegramLink          TelegramLink?
+  telegramLinkCodes     TelegramLinkCode[]
+  createdZikrTeras      ZikrTeraEvent[]      @relation("ZikrTeraCreator")
+  zikrTeraAssignments   ZikrTeraAssignment[] @relation("AssignedDeacon")
+  assignedZikrTeras     ZikrTeraAssignment[] @relation("AssignedByAdmin")
+  attendanceRecords     AttendanceRecord[]   @relation("AttendanceDeacon")
+  recordedAttendances   AttendanceRecord[]   @relation("AttendanceRecorder")
+  updatedAttendances    AttendanceRecord[]   @relation("AttendanceUpdater")
+  notificationLogs      NotificationLog[]
+  publicContents        PublicContent[]
+  privateAnnouncements  PrivateAnnouncement[]
+  auditLogs             AuditLog[]           @relation("AuditActor")
+  mewachoContributions  MewachoContribution[] @relation("MewachoDeacon")
+  recordedMewachos      MewachoContribution[] @relation("MewachoRecorder")
+  updatedMewachos       MewachoContribution[] @relation("MewachoUpdater")
+  verifiedMewachos      MewachoContribution[] @relation("MewachoVerifier")
+  notifications         Notification[]
+  liturgicalResources     LiturgicalResource[]
+  dailyReadingsUpdated    DailyLiturgicalReading[]
+  committeeAssignments    YearlyCommitteeAssignment[] @relation("CommitteeMember")
+  assignedCommitteeTerms  YearlyCommitteeAssignment[] @relation("CommitteeAssigner")
+
+  @@index([status, role])
+  @@index([isPublicProfileVisible, status])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model TelegramLink {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  telegramUserId String   @unique
+  chatId         String
+  isActive       Boolean  @default(true)
+  linkedAt       DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model TelegramLinkCode {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model ZikrTeraEvent {
+  id                     String         @id @default(uuid())
+  ethiopianYear          Int
+  ethiopianMonth         Int
+  referenceDay           Int            @default(17)
+  scheduledEthiopianDay  Int
+  scheduledGregorianDate DateTime       @db.Date
+  status                 ZikrTeraStatus @default(DRAFT)
+  notes                  String?
+  confirmedAt            DateTime?
+  createdById            String
+  createdBy              User           @relation("ZikrTeraCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  assignments       ZikrTeraAssignment[]
+  attendanceRecords AttendanceRecord[]
+  notificationLogs  NotificationLog[]
+  notifications     Notification[]
+
+  @@unique([ethiopianYear, ethiopianMonth])
+  @@index([scheduledGregorianDate])
+  @@index([status])
+}
+
+model ZikrTeraAssignment {
+  id           String        @id @default(uuid())
+  zikrTeraId   String
+  zikrTera     ZikrTeraEvent @relation(fields: [zikrTeraId], references: [id], onDelete: Cascade)
+  deaconId     String
+  deacon       User          @relation("AssignedDeacon", fields: [deaconId], references: [id], onDelete: Restrict)
+  slotNumber   Int           // 1, 2, or 3 (enforces maximum 3 deacons per gathering)
+  assignedById String
+  assignedBy   User          @relation("AssignedByAdmin", fields: [assignedById], references: [id], onDelete: Restrict)
+  assignedAt   DateTime      @default(now())
+
+  @@unique([zikrTeraId, slotNumber])
+  @@unique([zikrTeraId, deaconId])
+  @@index([deaconId])
+}
+
+model AttendanceRecord {
+  id           String           @id @default(uuid())
+  zikrTeraId   String
+  zikrTera     ZikrTeraEvent    @relation(fields: [zikrTeraId], references: [id], onDelete: Cascade)
+  deaconId     String
+  deacon       User             @relation("AttendanceDeacon", fields: [deaconId], references: [id], onDelete: Cascade)
+  status       AttendanceStatus
+  notes        String?
+  recordedById String
+  recordedBy   User             @relation("AttendanceRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  updatedById  String?
+  updatedBy    User?            @relation("AttendanceUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([zikrTeraId, deaconId])
+  @@index([deaconId])
+  @@index([zikrTeraId, status])
+}
+
+model NotificationLog {
+  id             String                     @id @default(uuid())
+  userId         String
+  user           User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zikrTeraId     String?
+  zikrTera       ZikrTeraEvent?             @relation(fields: [zikrTeraId], references: [id], onDelete: SetNull)
+  type           NotificationType
+  status         NotificationDeliveryStatus
+  messagePreview String?
+  errorReason    String?
+  sentAt         DateTime?
+  createdAt      DateTime                   @default(now())
+
+  @@index([zikrTeraId, status])
+  @@index([userId, createdAt])
+}
+
+model PublicContent {
+  id          String          @id @default(uuid())
+  category    ContentCategory
+  slug        String          @unique
+  titleEn     String
+  titleAm     String
+  summaryEn   String?
+  summaryAm   String?
+  bodyEn      String
+  bodyAm      String
+  imageUrl    String?
+  isPublished Boolean         @default(false)
+  sortOrder   Int             @default(0)
+  publishedAt DateTime?
+  authorId    String
+  author      User            @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([category, isPublished, sortOrder])
+}
+
+model PrivateAnnouncement {
+  id        String   @id @default(uuid())
+  titleEn   String
+  titleAm   String
+  bodyEn    String
+  bodyAm    String
+  isActive  Boolean  @default(true)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, createdAt])
+}
+
+model SystemSetting {
+  key         String   @id
+  value       Json
+  description String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  actorId      String?
+  actor        User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action       String
+  targetEntity String
+  targetId     String
+  metadata     Json?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([targetEntity, targetId])
+  @@index([createdAt])
+}
+
+model MewachoContribution {
+  id              String               @id @default(uuid())
+  deaconId        String
+  deacon          User                 @relation("MewachoDeacon", fields: [deaconId], references: [id], onDelete: Cascade)
+  ethiopianYear   Int
+  ethiopianMonth  Int
+  amount          Decimal              @db.Decimal(10, 2)
+  amountInSantim  Int                  @default(0)
+  currency        String               @default("ETB")
+  paymentMethod   MewachoPaymentMethod @default(CASH)
+  transactionRef  String?
+  receiptImageUrl String?
+  status          MewachoStatus        @default(PENDING_VERIFICATION)
+  paidAt          DateTime?
+  receiptNumber   String?
+  notes           String?
+  recordedById    String
+  recordedBy      User                 @relation("MewachoRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  updatedById     String?
+  updatedBy       User?                @relation("MewachoUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  verifiedById    String?
+  verifiedBy      User?                @relation("MewachoVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  verifiedAt      DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@unique([deaconId, ethiopianYear, ethiopianMonth])
+  @@unique([paymentMethod, transactionRef])
+  @@index([deaconId, ethiopianYear])
+  @@index([ethiopianYear, ethiopianMonth])
+  @@index([paymentMethod, status])
+  @@index([status])
+}
+
+model Notification {
+  id         String               @id @default(uuid())
+  userId     String
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zikrTeraId String?
+  zikrTera   ZikrTeraEvent?       @relation(fields: [zikrTeraId], references: [id], onDelete: SetNull)
+  type       NotificationType
+  priority   NotificationPriority @default(NORMAL)
+  titleEn    String
+  titleAm    String
+  bodyEn     String
+  bodyAm     String
+  dedupeKey  String?
+  isRead     Boolean              @default(false)
+  readAt     DateTime?
+  createdAt  DateTime             @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, isRead, createdAt])
+}
+
+model LiturgicalResource {
+  id            String              @id @default(uuid())
+  titleAmharic  String
+  titleEnglish  String
+  description   String?
+  category      LiturgicalCategory
+  mediaType     LiturgicalMediaType
+  fileUrl       String
+  fileSizeBytes Int?
+  mimeType      String?
+  uploadedById  String
+  uploadedBy    User                @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  isPublished   Boolean             @default(true)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([category, isPublished, createdAt])
+}
+
+model DailyLiturgicalReading {
+  id                String   @id @default(uuid())
+  ethiopianMonth    Int
+  ethiopianDay      Int
+  ethiopianYear     Int?
+  metasebiyaAmharic String
+  misbakGeEz        String   @default("")
+  misbakAmharic     String   @default("")
+  synaxariumTitle   String   @default("")
+  synaxariumSummary String   @default("")
+  updatedById       String?
+  updatedBy         User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([ethiopianMonth, ethiopianDay, ethiopianYear])
+  @@index([ethiopianMonth, ethiopianDay])
+}
+
+model YearlyCommitteeAssignment {
+  id            String                @id @default(uuid())
+  userId        String
+  user          User                  @relation("CommitteeMember", fields: [userId], references: [id], onDelete: Cascade)
+  ethiopianYear Int
+  committeeRole YearlyCommitteeRole
+  status        YearlyCommitteeStatus @default(ACTIVE)
+  assignedById  String
+  assignedBy    User                  @relation("CommitteeAssigner", fields: [assignedById], references: [id], onDelete: Restrict)
+  notes         String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@unique([userId, ethiopianYear, committeeRole])
+  @@index([ethiopianYear, committeeRole, status])
+  @@index([userId, status])
+}
