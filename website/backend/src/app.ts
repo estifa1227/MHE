@@ -31,9 +31,14 @@ export function createApp() {
     }),
   );
 
+  const allowedOrigins = env.FRONTEND_ORIGIN.split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   app.use(
     cors({
-      origin: env.FRONTEND_ORIGIN,
+      origin:
+        allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
@@ -50,6 +55,7 @@ export function createApp() {
   );
   app.use(cookieParser());
 
+  app.use('/health', healthRouter);
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/public', publicRouter);

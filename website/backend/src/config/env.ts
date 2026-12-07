@@ -1,12 +1,30 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+const OriginListSchema = z
+  .string()
+  .default('http://localhost:5173')
+  .refine(
+    (value) => {
+      const origins = value
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean);
+      return (
+        origins.length > 0 &&
+        origins.every((o) => z.string().url().safeParse(o).success)
+      );
+    },
+    { message: 'FRONTEND_ORIGIN must be a valid URL or comma-separated URLs' },
+  );
+
 const EnvSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
+  HOST: z.string().trim().min(1).default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
+  FRONTEND_ORIGIN: OriginListSchema,
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   JWT_ACCESS_SECRET: z
     .string()
@@ -22,6 +40,10 @@ const EnvSchema = z.object({
   BOT_HMAC_SECRET: z
     .string()
     .min(32, 'BOT_HMAC_SECRET must be at least 32 characters'),
+  ENABLE_IN_PROCESS_SCHEDULER: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
