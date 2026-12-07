@@ -42,3 +42,4 @@ Thumbs.db
 *.sql
 *.dump
 prisma/migrations/migration_lock.toml~
+.neon

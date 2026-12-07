@@ -1,5 +1,20 @@
-import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 import { z } from 'zod';
+
+dotenv.config();
+
+// Support Neon CLI `.env.local` at repo root when running outside test mode
+// without overriding explicit process env or `website/backend/.env`.
+if (process.env.NODE_ENV !== 'test') {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const rootEnvLocal = path.resolve(__dirname, '../../../../.env.local');
+  if (fs.existsSync(rootEnvLocal)) {
+    dotenv.config({ path: rootEnvLocal, override: false });
+  }
+}
 
 const OriginListSchema = z
   .string()
@@ -26,6 +41,7 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   FRONTEND_ORIGIN: OriginListSchema,
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  DATABASE_URL_UNPOOLED: z.string().min(1).optional(),
   JWT_ACCESS_SECRET: z
     .string()
     .min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
