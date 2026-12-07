@@ -135,18 +135,20 @@ export function AdminLibraryPage() {
         return;
       }
 
-      const formData = new FormData();
-      formData.append('titleAmharic', titleAmharic);
-      formData.append('titleEnglish', titleEnglish);
-      formData.append('category', category);
-      if (description.trim()) formData.append('description', description.trim());
-      formData.append('isPublished', String(isPublished));
-      formData.append('file', selectedFile);
-
       setUploadProgress(0);
-      await adminApi.uploadLibraryResource(formData, (pct) => {
-        setUploadProgress(pct);
-      });
+      await adminApi.uploadLibraryFileDirectOrMultipart(
+        {
+          titleAmharic,
+          titleEnglish,
+          description: description.trim() || null,
+          category,
+          isPublished,
+        },
+        selectedFile,
+        (pct) => {
+          setUploadProgress(pct);
+        },
+      );
       setMessage(
         t('Liturgical resource uploaded successfully.', 'መንፈሳዊ ሀብቱ በተሳካ ሁኔታ ተጭኗል።'),
       );

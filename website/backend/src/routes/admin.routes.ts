@@ -18,6 +18,7 @@ import {
   EthiopianMonthSchema,
   LiturgicalResourceMetadataSchema,
   LiturgicalResourceUpdateSchema,
+  PresignUploadRequestSchema,
   PublicContentCreateSchema,
   PublicContentUpdateSchema,
   SiteIdentitySchema,
@@ -29,13 +30,21 @@ import {
   normalizeDeaconProfileNames,
 } from '@mahbere/shared';
 import { prisma } from '../lib/prisma.js';
-import { BadRequestError, NotFoundError } from '../lib/errors.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../lib/errors.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import {
   getAllowedMimeInfo,
   handleLibraryUpload,
   removeLibraryFileSafe,
 } from '../middleware/libraryUpload.js';
+import {
+  assertSafeB2ObjectKey,
+  createPresignedUploadUrl,
+  deleteStoredFileSafe,
+  headB2Object,
+  isB2Configured,
+  putFileToB2FromDisk,
+} from '../services/storage.service.js';
 import { validateRequest } from '../middleware/validate.js';
 import { recordAuditLog } from '../services/audit.service.js';
 import {
@@ -825,9 +834,50 @@ adminRouter.get('/library', async (_req, res, next) => {
 });
 
 adminRouter.post(
+  '/library/presign-upload',
+  validateRequest({ body: PresignUploadRequestSchema }),
+  async (req, res, next) => {
+    try {
+      const { mimeType, fileSizeBytes } = req.body as {
+        mimeType: string;
+        fileSizeBytes: number;
+      };
+      const mimeInfo = getAllowedMimeInfo(mimeType);
+      if (!mimeInfo) {
+        throw new BadRequestError(
+          `Unsupported file type "${mimeType}". Allowed: PDF, MP3, M4A, WAV, MP4.`,
+        );
+      }
+      if (fileSizeBytes > mimeInfo.maxBytes) {
+        const maxMb = Math.round(mimeInfo.maxBytes / (1024 * 1024));
+        throw new BadRequestError(
+          `${mimeInfo.mediaType} file exceeds maximum allowed size (${maxMb} MB)`,
+        );
+      }
+
+      if (!isB2Configured()) {
+        res.status(200).json({ mode: 'multipart' });
+        return;
+      }
+
+      const presigned = await createPresignedUploadUrl({
+        scope: 'library',
+        ext: mimeInfo.ext,
+        contentType: mimeInfo.canonicalMime,
+        contentLength: fileSizeBytes,
+      });
+      res.status(200).json({ mode: 'presigned', ...presigned });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+adminRouter.post(
   '/library',
   handleLibraryUpload,
   async (req, res, next) => {
+    let uploadedB2Key: string | null = null;
     try {
       const parsed = LiturgicalResourceMetadataSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -853,8 +903,60 @@ adminRouter.post(
           throw new BadRequestError('Unsupported file MIME type');
         }
         mediaType = mimeInfo.mediaType;
-        fileUrl = req.file.filename;
         fileSizeBytes = req.file.size;
+        mimeType = mimeInfo.canonicalMime;
+
+        if (isB2Configured()) {
+          fileUrl = await putFileToB2FromDisk({
+            scope: 'library',
+            localFilePath: req.file.path,
+            ext: mimeInfo.ext,
+            contentType: mimeInfo.canonicalMime,
+          });
+          uploadedB2Key = fileUrl;
+          await removeLibraryFileSafe(req.file.filename);
+        } else {
+          fileUrl = req.file.filename;
+        }
+      } else if (data.objectKey) {
+        if (!isB2Configured()) {
+          throw new BadRequestError(
+            'Cloud library object key cannot be verified because Backblaze B2 is not configured.',
+          );
+        }
+        const safeKey = assertSafeB2ObjectKey(data.objectKey, 'library');
+        const existingResource = await prisma.liturgicalResource.findFirst?.({
+          where: { fileUrl: safeKey },
+          select: { id: true },
+        });
+        if (existingResource) {
+          throw new ConflictError(
+            'Library object key is already attached to an existing resource.',
+          );
+        }
+
+        const head = await headB2Object(safeKey);
+        if (!head) {
+          throw new NotFoundError(
+            'Uploaded library file was not found in cloud storage.',
+          );
+        }
+        const mimeInfo = head.contentType
+          ? getAllowedMimeInfo(head.contentType)
+          : null;
+        if (!mimeInfo) {
+          throw new BadRequestError('Unsupported uploaded file MIME type');
+        }
+        if (head.contentLength <= 0 || head.contentLength > mimeInfo.maxBytes) {
+          const maxMb = Math.round(mimeInfo.maxBytes / (1024 * 1024));
+          throw new BadRequestError(
+            `${mimeInfo.mediaType} file exceeds maximum allowed size (${maxMb} MB)`,
+          );
+        }
+
+        mediaType = mimeInfo.mediaType;
+        fileUrl = safeKey;
+        fileSizeBytes = head.contentLength;
         mimeType = mimeInfo.canonicalMime;
       } else if (data.externalUrl) {
         mediaType = LiturgicalMediaType.EXTERNAL_LINK;
@@ -903,6 +1005,9 @@ adminRouter.post(
         .catch(async (err) => {
           if (req.file) {
             await removeLibraryFileSafe(req.file.filename);
+          }
+          if (uploadedB2Key) {
+            await deleteStoredFileSafe('library', uploadedB2Key);
           }
           throw err;
         });
@@ -992,7 +1097,7 @@ adminRouter.delete(
       });
 
       if (existing.mediaType !== LiturgicalMediaType.EXTERNAL_LINK) {
-        await removeLibraryFileSafe(existing.fileUrl);
+        await deleteStoredFileSafe('library', existing.fileUrl);
       }
 
       res.status(200).json({ deleted: true });

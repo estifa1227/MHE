@@ -5,17 +5,25 @@ import {
   DeaconMewachoSubmitSchema,
   EthiopianYearSchema,
   LiturgicalResourceQuerySchema,
+  PresignUploadRequestSchema,
   UpdateOwnProfileSchema,
   UuidParamSchema,
   normalizeDeaconProfileNames,
 } from '@mahbere/shared';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../lib/errors.js';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../lib/errors.js';
 import { authenticate, requireApproved } from '../middleware/auth.js';
 import { resolveLibraryFilePath } from '../middleware/libraryUpload.js';
 import {
+  MAX_RECEIPT_BYTES,
   deleteReceiptFileSafe,
+  getAllowedReceiptMimeInfo,
   handleOptionalReceiptUpload,
   resolveReceiptFilePath,
 } from '../middleware/receiptUpload.js';
@@ -26,6 +34,17 @@ import {
   listDeaconMewacho,
   submitDeaconMewacho,
 } from '../services/mewacho.service.js';
+import {
+  assertSafeB2ObjectKey,
+  createPresignedDownloadUrl,
+  createPresignedUploadUrl,
+  deleteStoredFileSafe,
+  getB2ObjectStream,
+  headB2Object,
+  isB2Configured,
+  isB2ObjectKey,
+  putFileToB2FromDisk,
+} from '../services/storage.service.js';
 
 export const deaconRouter = Router();
 
@@ -227,6 +246,51 @@ deaconRouter.get(
         );
       }
 
+      const download = req.query.download === '1' || req.query.download === 'true';
+      const wantsUrl = req.query.format === 'url';
+      const extIndex = resource.fileUrl.lastIndexOf('.');
+      const ext = extIndex >= 0 ? resource.fileUrl.slice(extIndex) : '';
+      const safeName = `${resource.titleEnglish.replace(/[^a-zA-Z0-9._-]+/g, '_')}${ext}`;
+
+      if (isB2ObjectKey(resource.fileUrl) && isB2Configured()) {
+        if (wantsUrl) {
+          const signed = await createPresignedDownloadUrl({
+            key: resource.fileUrl,
+            dispositionFilename: safeName,
+            download,
+            contentType: resource.mimeType,
+          });
+          res.status(200).json({
+            url: signed.url,
+            mimeType: signed.contentType,
+            fileSizeBytes: signed.fileSizeBytes,
+            expiresInSeconds: signed.expiresInSeconds,
+          });
+          return;
+        }
+
+        const remote = await getB2ObjectStream({
+          key: resource.fileUrl,
+          range: req.headers.range,
+        });
+        const mimeType =
+          resource.mimeType || remote.contentType || 'application/octet-stream';
+        const disposition = download ? 'attachment' : 'inline';
+
+        res.status(remote.statusCode);
+        res.set({
+          'Accept-Ranges': 'bytes',
+          ...(remote.contentRange ? { 'Content-Range': remote.contentRange } : {}),
+          ...(remote.contentLength !== undefined
+            ? { 'Content-Length': String(remote.contentLength) }
+            : {}),
+          'Content-Type': mimeType,
+          'Content-Disposition': `${disposition}; filename="${safeName}"`,
+        });
+        remote.stream.pipe(res);
+        return;
+      }
+
       const filePath = resolveLibraryFilePath(resource.fileUrl);
       let stat: fs.Stats;
       try {
@@ -237,9 +301,17 @@ deaconRouter.get(
 
       const fileSize = stat.size;
       const mimeType = resource.mimeType || 'application/octet-stream';
-      const download = req.query.download === '1' || req.query.download === 'true';
-      const safeName = `${resource.titleEnglish.replace(/[^a-zA-Z0-9._-]+/g, '_')}${filePath.slice(filePath.lastIndexOf('.'))}`;
       const disposition = download ? 'attachment' : 'inline';
+
+      if (wantsUrl) {
+        res.status(200).json({
+          url: null,
+          fallback: 'blob',
+          mimeType,
+          fileSizeBytes: fileSize,
+        });
+        return;
+      }
 
       const rangeHeader = req.headers.range;
       if (rangeHeader) {
@@ -314,14 +386,54 @@ deaconRouter.get(
 );
 
 deaconRouter.post(
+  '/mewacho/presign-upload',
+  validateRequest({ body: PresignUploadRequestSchema }),
+  async (req, res, next) => {
+    try {
+      const { mimeType, fileSizeBytes } = req.body as {
+        mimeType: string;
+        fileSizeBytes: number;
+      };
+      const info = getAllowedReceiptMimeInfo(mimeType);
+      if (!info) {
+        throw new BadRequestError(
+          'Unsupported receipt file type. Allowed formats: JPG, PNG, WebP, or PDF.',
+        );
+      }
+      if (fileSizeBytes > info.maxBytes) {
+        throw new BadRequestError(
+          'Receipt file exceeds the maximum allowed size of 10 MB.',
+        );
+      }
+
+      if (!isB2Configured()) {
+        res.status(200).json({ mode: 'multipart' });
+        return;
+      }
+
+      const presigned = await createPresignedUploadUrl({
+        scope: 'receipts',
+        ext: info.ext,
+        contentType: info.canonicalMime,
+        contentLength: fileSizeBytes,
+      });
+      res.status(200).json({ mode: 'presigned', ...presigned });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+deaconRouter.post(
   '/mewacho',
   handleOptionalReceiptUpload,
   async (req, res, next) => {
-    const uploadedKey = req.file?.filename ?? null;
+    const localTempFilename = req.file?.filename ?? null;
+    let storedReceiptKey: string | null = localTempFilename;
     try {
       const parsed = DeaconMewachoSubmitSchema.safeParse(req.body);
       if (!parsed.success) {
-        if (uploadedKey) await deleteReceiptFileSafe(uploadedKey);
+        if (localTempFilename) await deleteReceiptFileSafe(localTempFilename);
         res.status(400).json({
           error: {
             code: 'VALIDATION_ERROR',
@@ -332,16 +444,68 @@ deaconRouter.post(
         return;
       }
 
+      if (req.file && isB2Configured()) {
+        const info = getAllowedReceiptMimeInfo(req.file.mimetype);
+        if (!info) {
+          await deleteReceiptFileSafe(req.file.filename);
+          throw new BadRequestError(
+            'Unsupported receipt file type. Allowed formats: JPG, PNG, WebP, or PDF.',
+          );
+        }
+        storedReceiptKey = await putFileToB2FromDisk({
+          scope: 'receipts',
+          localFilePath: req.file.path,
+          ext: info.ext,
+          contentType: info.canonicalMime,
+        });
+        await deleteReceiptFileSafe(req.file.filename);
+      } else if (!req.file && parsed.data.receiptObjectKey) {
+        if (!isB2Configured()) {
+          throw new BadRequestError(
+            'Cloud receipt object key cannot be verified because Backblaze B2 is not configured.',
+          );
+        }
+        const safeKey = assertSafeB2ObjectKey(
+          parsed.data.receiptObjectKey,
+          'receipts',
+        );
+        const existingOwner = await prisma.mewachoContribution.findFirst({
+          where: { receiptImageUrl: safeKey },
+          select: { id: true },
+        });
+        if (existingOwner) {
+          throw new ConflictError('Receipt object key is already attached to a contribution.');
+        }
+
+        const head = await headB2Object(safeKey);
+        if (!head) {
+          throw new NotFoundError('Uploaded receipt file was not found in cloud storage.');
+        }
+        if (head.contentLength <= 0 || head.contentLength > MAX_RECEIPT_BYTES) {
+          throw new BadRequestError(
+            'Receipt file exceeds the maximum allowed size of 10 MB.',
+          );
+        }
+        if (head.contentType && !getAllowedReceiptMimeInfo(head.contentType)) {
+          throw new BadRequestError(
+            'Unsupported receipt file type. Allowed formats: JPG, PNG, WebP, or PDF.',
+          );
+        }
+        storedReceiptKey = safeKey;
+      }
+
       const contribution = await submitDeaconMewacho(
         req.authUser!.id,
         parsed.data,
-        uploadedKey,
+        storedReceiptKey,
         req.ip,
       );
       res.status(201).json({ contribution });
     } catch (error) {
-      if (uploadedKey) {
-        await deleteReceiptFileSafe(uploadedKey);
+      if (localTempFilename && storedReceiptKey === localTempFilename) {
+        await deleteReceiptFileSafe(localTempFilename);
+      } else if (storedReceiptKey && !parsedReceiptOwnedExternally(req.body)) {
+        await deleteStoredFileSafe('receipts', storedReceiptKey);
       }
       next(error);
     }
@@ -369,11 +533,44 @@ deaconRouter.get(
         );
       }
 
+      const wantsUrl = req.query.format === 'url';
+
+      if (isB2ObjectKey(row.receiptImageUrl) && isB2Configured()) {
+        if (wantsUrl) {
+          const signed = await createPresignedDownloadUrl({
+            key: row.receiptImageUrl,
+            download: false,
+          });
+          res.status(200).json({
+            url: signed.url,
+            contentType: signed.contentType,
+            expiresInSeconds: signed.expiresInSeconds,
+          });
+          return;
+        }
+
+        const remote = await getB2ObjectStream({ key: row.receiptImageUrl });
+        res.status(200);
+        res.set({
+          ...(remote.contentType ? { 'Content-Type': remote.contentType } : {}),
+          ...(remote.contentLength !== undefined
+            ? { 'Content-Length': String(remote.contentLength) }
+            : {}),
+          'Content-Disposition': 'inline',
+        });
+        remote.stream.pipe(res);
+        return;
+      }
+
       const filePath = resolveReceiptFilePath(row.receiptImageUrl);
       try {
         await fs.promises.access(filePath, fs.constants.R_OK);
       } catch {
         throw new NotFoundError('Receipt file not found on server.');
+      }
+      if (wantsUrl) {
+        res.status(200).json({ url: null, fallback: 'blob' });
+        return;
       }
       res.sendFile(filePath);
     } catch (error) {
@@ -381,3 +578,12 @@ deaconRouter.get(
     }
   },
 );
+
+function parsedReceiptOwnedExternally(body: unknown): boolean {
+  return Boolean(
+    body &&
+      typeof body === 'object' &&
+      'receiptObjectKey' in body &&
+      (body as { receiptObjectKey?: unknown }).receiptObjectKey,
+  );
+}

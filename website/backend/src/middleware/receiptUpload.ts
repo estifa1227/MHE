@@ -29,6 +29,24 @@ const ALLOWED_RECEIPT_MIME_EXT: Record<string, string> = {
   'application/pdf': '.pdf',
 };
 
+const CANONICAL_RECEIPT_MIME: Record<string, string> = {
+  'image/jpeg': 'image/jpeg',
+  'image/jpg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+  'application/pdf': 'application/pdf',
+};
+
+export function getAllowedReceiptMimeInfo(
+  mime: string,
+): { ext: string; canonicalMime: string; maxBytes: number } | null {
+  const key = mime.toLowerCase();
+  const ext = ALLOWED_RECEIPT_MIME_EXT[key];
+  const canonicalMime = CANONICAL_RECEIPT_MIME[key];
+  if (!ext || !canonicalMime) return null;
+  return { ext, canonicalMime, maxBytes: MAX_RECEIPT_BYTES };
+}
+
 export function resolveReceiptFilePath(fileKey: string): string {
   const safeBase = path.basename(fileKey);
   const resolved = path.resolve(RECEIPT_UPLOAD_DIR, safeBase);

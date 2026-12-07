@@ -23,9 +23,15 @@ import {
   requireFinanceAccess,
 } from '../middleware/auth.js';
 import {
-  deleteReceiptFileSafe,
   resolveReceiptFilePath,
 } from '../middleware/receiptUpload.js';
+import {
+  createPresignedDownloadUrl,
+  deleteStoredFileSafe,
+  getB2ObjectStream,
+  isB2Configured,
+  isB2ObjectKey,
+} from '../services/storage.service.js';
 import { validateRequest } from '../middleware/validate.js';
 import { recordAuditLog } from '../services/audit.service.js';
 import {
@@ -177,11 +183,44 @@ adminFinanceRouter.get(
         throw new NotFoundError('Receipt attachment not found.');
       }
 
+      const wantsUrl = req.query.format === 'url';
+
+      if (isB2ObjectKey(row.receiptImageUrl) && isB2Configured()) {
+        if (wantsUrl) {
+          const signed = await createPresignedDownloadUrl({
+            key: row.receiptImageUrl,
+            download: false,
+          });
+          res.status(200).json({
+            url: signed.url,
+            contentType: signed.contentType,
+            expiresInSeconds: signed.expiresInSeconds,
+          });
+          return;
+        }
+
+        const remote = await getB2ObjectStream({ key: row.receiptImageUrl });
+        res.status(200);
+        res.set({
+          ...(remote.contentType ? { 'Content-Type': remote.contentType } : {}),
+          ...(remote.contentLength !== undefined
+            ? { 'Content-Length': String(remote.contentLength) }
+            : {}),
+          'Content-Disposition': 'inline',
+        });
+        remote.stream.pipe(res);
+        return;
+      }
+
       const filePath = resolveReceiptFilePath(row.receiptImageUrl);
       try {
         await fs.promises.access(filePath, fs.constants.R_OK);
       } catch {
         throw new NotFoundError('Receipt file not found on server.');
+      }
+      if (wantsUrl) {
+        res.status(200).json({ url: null, fallback: 'blob' });
+        return;
       }
       res.sendFile(filePath);
     } catch (error) {
@@ -223,7 +262,7 @@ adminFinanceRouter.delete(
         );
       });
 
-      await deleteReceiptFileSafe(existing.receiptImageUrl);
+      await deleteStoredFileSafe('receipts', existing.receiptImageUrl);
       res.status(200).json({ deleted: true });
     } catch (error) {
       next(error);

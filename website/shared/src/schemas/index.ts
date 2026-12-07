@@ -140,6 +140,7 @@ export const DeaconMewachoSubmitSchema = z
     transactionRef: z.string().trim().max(120).nullable().optional(),
     paidAt: z.string().datetime().nullable().optional(),
     notes: z.string().trim().max(500).nullable().optional(),
+    receiptObjectKey: z.string().trim().max(200).optional(),
   })
   .superRefine((data, ctx) => {
     const ref = data.transactionRef?.trim() ?? '';
@@ -169,6 +170,7 @@ export const AdminFinanceRecordSchema = z
       .default('VERIFIED'),
     paidAt: z.string().datetime().nullable().optional(),
     notes: z.string().trim().max(500).nullable().optional(),
+    receiptObjectKey: z.string().trim().max(200).optional(),
   })
   .superRefine((data, ctx) => {
     const ref = data.transactionRef?.trim() ?? '';
@@ -260,10 +262,19 @@ export const LiturgicalResourceMetadataSchema = z.object({
   category: LiturgicalCategorySchema,
   mediaType: LiturgicalMediaTypeSchema.optional(),
   externalUrl: z.string().trim().url('Must be a valid URL').max(500).optional(),
+  objectKey: z.string().trim().max(200).optional(),
   isPublished: z
     .union([z.boolean(), z.enum(['true', 'false'])])
     .transform((v) => (typeof v === 'string' ? v === 'true' : v))
     .default(true),
+});
+
+export const PresignUploadRequestSchema = z.object({
+  mimeType: z.string().trim().min(1, 'MIME type is required').max(120),
+  fileSizeBytes: z.coerce
+    .number()
+    .int()
+    .positive('File size must be greater than 0'),
 });
 
 export const LiturgicalResourceUpdateSchema = z.object({
