@@ -8,7 +8,8 @@
     "website/backend",
     "website/frontend",
     "telegram-bot",
-    "workers/telegram-webhook"
+    "workers/telegram-webhook",
+    "workers/cron-scheduler"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",

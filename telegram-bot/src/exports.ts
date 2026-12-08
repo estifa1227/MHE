@@ -27,4 +27,5 @@ export {
 export {
   buildDispatchMessageAm,
   runDispatchCycle,
+  type TelegramDispatchClient,
 } from './services/dispatcher.js';

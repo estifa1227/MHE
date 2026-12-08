@@ -1,0 +1,14 @@
+# Local Cloudflare Cron Worker Development Variables (Placeholders Only)
+# Copy to .dev.vars for local `wrangler dev --test-scheduled` testing.
+# NEVER commit `.dev.vars` or real secrets.
+
+# Render / local Express backend base URL
+BACKEND_URL=http://localhost:4000
+
+# Must match Render backend internal bot auth secrets (minimum 32 characters each)
+BOT_INTERNAL_API_KEY=replace-with-minimum-32-character-internal-api-key
+BOT_HMAC_SECRET=replace-with-minimum-32-character-hmac-secret
+
+# Keep "false" in production until cutover; set "true" locally only when backend scheduler is stopped.
+CRON_EXECUTION_ENABLED=true
+BACKEND_TIMEOUT_MS=45000

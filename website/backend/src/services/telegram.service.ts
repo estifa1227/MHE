@@ -559,6 +559,33 @@ export async function getPendingTelegramDispatches() {
   return dispatches;
 }
 
+export interface DispatchReportInput {
+  userId: string;
+  zikrTeraId?: string | null;
+  type: NotificationType;
+  status: NotificationDeliveryStatus;
+  messagePreview?: string;
+  errorReason?: string | null;
+}
+
+export async function recordTelegramDispatchReports(
+  reports: DispatchReportInput[],
+): Promise<number> {
+  if (reports.length === 0) return 0;
+  await prisma.notificationLog.createMany({
+    data: reports.map((r) => ({
+      userId: r.userId,
+      zikrTeraId: r.zikrTeraId ?? null,
+      type: r.type,
+      status: r.status,
+      messagePreview: r.messagePreview ?? null,
+      errorReason: r.errorReason ?? null,
+      sentAt: r.status === NotificationDeliveryStatus.SENT ? new Date() : null,
+    })),
+  });
+  return reports.length;
+}
+
 export async function sendTestNotification(input: {
   actorId: string;
   targetUserId?: string;

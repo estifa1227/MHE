@@ -2,8 +2,10 @@ import { MAHBERE_BRANDING } from '@mahbere/shared';
 import { env } from './config/env.js';
 import { createApp } from './app.js';
 import { prisma } from './lib/prisma.js';
-import { runScheduledZikrTeraReminderJob } from './services/notification.service.js';
-import { checkOverdueMewachoPayments } from './services/mewachoOverdue.service.js';
+import {
+  executeMewachoOverdueCronJob,
+  executeZikrRemindersCronJob,
+} from './services/cronJob.service.js';
 
 const app = createApp();
 const REMINDER_JOB_INTERVAL_MS = 15 * 60 * 1000;
@@ -15,10 +17,10 @@ async function runScheduledNotificationJobs(): Promise<void> {
   isRunningJobs = true;
   try {
     await Promise.all([
-      runScheduledZikrTeraReminderJob().catch((err) => {
+      executeZikrRemindersCronJob('in-process-scheduler').catch((err) => {
         console.error('Zikr Tera reminder job failed:', err);
       }),
-      checkOverdueMewachoPayments().catch((err) => {
+      executeMewachoOverdueCronJob('in-process-scheduler').catch((err) => {
         console.error('Mewacho overdue check job failed:', err);
       }),
     ]);

@@ -13,6 +13,7 @@ import { attendanceRouter } from './routes/attendance.routes.js';
 import { announcementsRouter } from './routes/announcements.routes.js';
 import { telegramRouter } from './routes/telegram.routes.js';
 import { internalTelegramRouter } from './routes/internalTelegram.routes.js';
+import { internalCronRouter } from './routes/internalCron.routes.js';
 import { mewachoRouter } from './routes/mewacho.routes.js';
 import { adminFinanceRouter } from './routes/adminFinance.routes.js';
 import { notificationsRouter } from './routes/notifications.routes.js';
@@ -67,6 +68,7 @@ export function createApp() {
   app.use('/api/announcements', announcementsRouter);
   app.use('/api/telegram', telegramRouter);
   app.use('/api/internal/telegram', internalTelegramRouter);
+  app.use('/api/internal/cron', internalCronRouter);
   app.use('/api/mewacho', mewachoRouter);
   app.use('/api/notifications', notificationsRouter);
 

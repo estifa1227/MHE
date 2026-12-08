@@ -52,7 +52,7 @@ describe('Telegram Bot (Amharic-Only & Signed Internal Client)', () => {
       event,
       assignedDeacons,
     });
-    expect(assignmentMsg).toContain('ኅዳር 20 ቀን 2019 ዓ.ም.');
+    expect(assignmentMsg).toContain('ኅዳር 20 2019 ዓ.ም. (ኅዳር ፳ ፳፻፲፱ ዓ.ም.)');
     expect(assignmentMsg).toContain('2026-11-29');
     expect(assignmentMsg).toContain('ዲ/ን ዮሐንስ እና ዲ/ን ሳሙኤል');
     expect(assignmentMsg).not.toContain('Zikr Tera');
@@ -69,7 +69,7 @@ describe('Telegram Bot (Amharic-Only & Signed Internal Client)', () => {
     const announcementMsg = formatAnnouncementMessageAm({ event });
     expect(announcementMsg).toBe(
       'እንደምን ቆያቹ ወንድሞች ዲያቆናት\n' +
-        'የማኅበረ እስጢፋኖስ አባላት በሙሉ እሁድ በቀን 20/03/2019 ዓ.ም የቅዱስ እስጢፋኖስ የዝክር መርሐ ግብር ስለሚኖረን ከዐውደ ምህረት ፕሮግራም በኃላ በደ/መ/መ/ካ ግቢ ውስጥ በመገኘት የበረከቱ ተካፋይ እንድትሆኑ ስንል ጥሪያችንን እናስተላልፋለን።',
+        'የአርባምንጭ ደ/መ/መድኃኔዓለም ካቴድራል ማኅበረ እስጢፋኖስ አባላት በሙሉ እሁድ በቀን 20/03/2019 ዓ.ም የቅዱስ እስጢፋኖስ የዝክር መርሐ ግብር ስለሚኖረን ከዐውደ ምህረት ፕሮግራም በኃላ በደ/መ/መ/ካ ግቢ ውስጥ በመገኘት የበረከቱ ተካፋይ እንድትሆኑ ስንል ጥሪያችንን እናስተላልፋለን።',
     );
     expect(announcementMsg).not.toContain('ዲያቆን ዳዊት');
     expect(announcementMsg).not.toContain('ዲያቆን ዮሐንስ');

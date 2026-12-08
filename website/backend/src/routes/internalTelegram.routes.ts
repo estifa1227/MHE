@@ -1,11 +1,9 @@
 import { Router } from 'express';
-import { NotificationDeliveryStatus } from '@prisma/client';
 import { z } from 'zod';
 import {
   BotLinkAccountSchema,
   BotNotificationReportSchema,
 } from '@mahbere/shared';
-import { prisma } from '../lib/prisma.js';
 import { verifyInternalBotAuth } from '../middleware/internalBotAuth.js';
 import { telegramLinkRateLimiter } from '../middleware/rateLimiters.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -13,7 +11,9 @@ import {
   getPendingTelegramDispatches,
   getTelegramBotMemberStatus,
   getUpcomingZikrTeraForTelegramUser,
+  recordTelegramDispatchReports,
   verifyAndLinkTelegramAccount,
+  type DispatchReportInput,
 } from '../services/telegram.service.js';
 import {
   TelegramWebhookUpdateSchema,
@@ -102,34 +102,11 @@ internalTelegramRouter.post(
   async (req, res, next) => {
     try {
       const { reports } = req.body as {
-        reports: Array<{
-          userId: string;
-          zikrTeraId?: string | null;
-          type:
-            | 'ZIKR_TERA_ASSIGNMENT'
-            | 'ZIKR_TERA_REMINDER'
-            | 'ZIKR_TERA_ANNOUNCEMENT'
-            | 'PRIVATE_ANNOUNCEMENT'
-            | 'SYSTEM';
-          status: NotificationDeliveryStatus;
-          messagePreview?: string;
-          errorReason?: string | null;
-        }>;
+        reports: DispatchReportInput[];
       };
 
-      await prisma.notificationLog.createMany({
-        data: reports.map((r) => ({
-          userId: r.userId,
-          zikrTeraId: r.zikrTeraId ?? null,
-          type: r.type,
-          status: r.status,
-          messagePreview: r.messagePreview ?? null,
-          errorReason: r.errorReason ?? null,
-          sentAt: r.status === 'SENT' ? new Date() : null,
-        })),
-      });
-
-      res.status(201).json({ recorded: reports.length });
+      const recorded = await recordTelegramDispatchReports(reports);
+      res.status(201).json({ recorded });
     } catch (error) {
       next(error);
     }
