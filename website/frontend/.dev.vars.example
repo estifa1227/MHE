@@ -1,0 +1,8 @@
+# Local Cloudflare Pages Function Environment Variables (Placeholders Only)
+# Copy to .dev.vars in your Pages test directory if running `wrangler pages dev`.
+# In Cloudflare Pages Dashboard -> Settings -> Environment variables:
+# Set BACKEND_ORIGIN to your live Render backend URL (no trailing slash).
+
+BACKEND_ORIGIN=https://your-render-service.onrender.com
+# Optional upstream response header timeout in milliseconds (default: 55000)
+# PROXY_TIMEOUT_MS=55000
