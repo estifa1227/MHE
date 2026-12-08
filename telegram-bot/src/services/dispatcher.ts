@@ -49,9 +49,14 @@ export function buildDispatchMessageAm(item: PendingDispatchItem): {
   return { text, preview: text.slice(0, 120) };
 }
 
+export type TelegramDispatchClient = Pick<
+  BackendInternalClient,
+  'getPendingDispatches' | 'reportDispatches'
+>;
+
 export async function runDispatchCycle(
   bot: Bot,
-  client: BackendInternalClient,
+  client: TelegramDispatchClient,
 ): Promise<number> {
   const { dispatches } = await client.getPendingDispatches();
   if (dispatches.length === 0) return 0;

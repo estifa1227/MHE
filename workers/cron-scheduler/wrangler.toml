@@ -1,0 +1,21 @@
+name = "mahbere-cron-scheduler"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+workers_dev = false
+
+[vars]
+# Update BACKEND_URL to your deployed Render Express API base URL.
+BACKEND_URL = "https://mahbere-estifanos-api.onrender.com"
+BACKEND_TIMEOUT_MS = "45000"
+# Keep "false" until Phase 6B cutover approval when in-process schedulers are disabled.
+CRON_EXECUTION_ENABLED = "false"
+
+[triggers]
+# Cloudflare Cron expressions (UTC):
+# - "* * * * *"    : Telegram notification dispatch (every 60s)
+# - "*/15 * * * *" : Zikr Tera reminders & overdue Mewacho payment checks (every 15m)
+crons = ["* * * * *", "*/15 * * * *"]
+
+# Required Cloudflare Worker secrets (set with `npx wrangler secret put <NAME>`):
+#   npx wrangler secret put BOT_INTERNAL_API_KEY
+#   npx wrangler secret put BOT_HMAC_SECRET

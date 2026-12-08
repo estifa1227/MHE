@@ -86,7 +86,7 @@ function resolveTelegramBotToken(): string {
   return token;
 }
 
-async function getWebhookBot(): Promise<Bot> {
+export async function getConfiguredTelegramBot(): Promise<Bot> {
   const token = resolveTelegramBotToken();
   if (cachedBotPromise && cachedToken === token) {
     return cachedBotPromise;
@@ -131,7 +131,7 @@ export function resetTelegramWebhookStateForTests(): void {
 export async function processTelegramWebhookUpdate(
   update: ValidatedTelegramUpdate,
 ): Promise<{ ok: true; status: 'processed' | 'duplicate'; updateId: number }> {
-  const bot = await getWebhookBot();
+  const bot = await getConfiguredTelegramBot();
   const now = Date.now();
   pruneExpiredUpdates(now);
 
