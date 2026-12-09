@@ -6,6 +6,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '../src/i18n/LanguageContext.js';
+import {
+  ThemeProvider,
+  resolveInitialTheme,
+} from '../src/context/ThemeContext.js';
+import { ThemeToggleButton } from '../src/components/ThemeToggleButton.js';
 import { SiteIdentityProvider } from '../src/context/SiteIdentityContext.js';
 import { ErrorBoundary } from '../src/components/ErrorBoundary.js';
 import { LiveEthiopianDateBadge } from '../src/components/LiveEthiopianDateBadge.js';
@@ -184,5 +189,45 @@ describe('Phase 7A.1 Frontend Live Crash, API, and PWA Regression Fixes', () => 
     });
     expect(processBeforeInstallPromptEvent(evt2)).toBe(false);
     expect(preventDefault2).not.toHaveBeenCalled();
+  });
+
+  it('defaults first-time visitors to light mode regardless of OS dark preference and honors saved toggle state', () => {
+    const storage = createMemoryStorage();
+    vi.stubGlobal('window', {
+      localStorage: storage,
+      matchMedia: (query: string) => ({
+        matches: query.includes('prefers-color-scheme: dark'),
+      }),
+    });
+
+    // No saved preference -> defaults to 'light' even when OS prefers dark
+    expect(resolveInitialTheme()).toBe('light');
+
+    // Inline anti-flash script in index.html must not auto-apply dark via prefers-color-scheme
+    const indexHtml = fs.readFileSync(
+      path.join(FRONTEND_ROOT, 'index.html'),
+      'utf8',
+    );
+    expect(indexHtml).not.toContain('prefers-color-scheme: dark');
+    expect(indexHtml).toContain("if (saved === 'dark')");
+
+    // Saved choice overrides default and ThemeToggleButton renders cleanly
+    storage.setItem('mahbere-theme', 'dark');
+    expect(resolveInitialTheme()).toBe('dark');
+    const toggleDarkHtml = renderToStaticMarkup(
+      createElement(
+        LanguageProvider,
+        null,
+        createElement(
+          ThemeProvider,
+          null,
+          createElement(ThemeToggleButton, { showLabel: true }),
+        ),
+      ),
+    );
+    expect(toggleDarkHtml).toContain('aria-label=');
+
+    storage.setItem('mahbere-theme', 'light');
+    expect(resolveInitialTheme()).toBe('light');
   });
 });
