@@ -11,16 +11,14 @@
       (function () {
         try {
           var saved = localStorage.getItem('mahbere-theme');
-          var dark =
-            saved === 'dark' ||
-            (!saved &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
-          if (dark) {
+          if (saved === 'dark') {
             document.documentElement.classList.add('dark');
             document.documentElement.style.colorScheme = 'dark';
             var m = document.querySelector('meta[name="theme-color"]');
             if (m) m.setAttribute('content', '#141110');
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
           }
         } catch (e) {}
       })();
