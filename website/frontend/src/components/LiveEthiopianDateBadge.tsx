@@ -100,7 +100,7 @@ export function LiveEthiopianDateBadge({
               <Calendar className="h-3 w-3" />
               {t('Today in Ethiopian Calendar', 'የዛሬው የኢትዮጵያ ቀን')}
             </span>
-            {todayInfo.isPatronSaintDay && (
+            {Boolean(todayInfo?.isPatronSaintDay) && (
               <span className="rounded-full bg-sacredGold-500 px-2.5 py-0.5 text-[10px] font-bold text-burgundy-950">
                 ★ {t('17th — St. Stephen Patron Feast', '፲፯ — የቅዱስ እስጢፋኖስ መታሰቢያ')}
               </span>

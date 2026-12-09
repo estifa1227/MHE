@@ -65,8 +65,18 @@ export function HomePage() {
     };
   }, []);
 
-  const missions = mergeMissionsWithFallback(data?.missions ?? []);
-  const aboutItem = data?.about?.[0];
+  const missions = mergeMissionsWithFallback(
+    Array.isArray(data?.missions) ? data.missions : [],
+  );
+  const aboutItem = Array.isArray(data?.about) ? data.about[0] : undefined;
+  const featuredDeacons = Array.isArray(data?.featuredDeacons)
+    ? data.featuredDeacons
+    : [];
+  const activities = Array.isArray(data?.activities) ? data.activities : [];
+  const news = Array.isArray(data?.news) ? data.news : [];
+  const gallery = Array.isArray(data?.gallery) ? data.gallery : [];
+  const dailyDateInfo = dailyLiturgical?.dateInfo;
+  const dailyReading = dailyLiturgical?.reading;
 
   return (
     <div>
@@ -126,11 +136,11 @@ export function HomePage() {
       </section>
 
       {/* Daily Ethiopian Orthodox Liturgical Card */}
-      {dailyLiturgical && (
+      {dailyDateInfo && dailyReading && (
         <section className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8">
           <div
             className={`rounded-2xl border p-6 sm:p-8 shadow-sm ${
-              dailyLiturgical.dateInfo.isPatronSaintDay
+              dailyDateInfo?.isPatronSaintDay
                 ? 'border-sacredGold-500 bg-gradient-to-br from-parchment-50 to-sacredGold-400/15'
                 : 'border-sacredGold-500/50 bg-parchment-50'
             }`}
@@ -142,21 +152,21 @@ export function HomePage() {
                     <Calendar className="h-3.5 w-3.5" />
                     {t('Daily Ethiopian Orthodox Calendar', 'የዕለቱ ኦርቶዶክሳዊ መታሰቢያ')}
                   </span>
-                  {dailyLiturgical.dateInfo.isPatronSaintDay && (
+                  {dailyDateInfo?.isPatronSaintDay && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-sacredGold-500 px-3 py-1 text-xs font-bold text-burgundy-950">
                       ★ {t('17th — Saint Stephen Patron Feast', '፲፯ — የሊቀ ዲያቆናት ቅዱስ እስጢፋኖስ መታሰቢያ')}
                     </span>
                   )}
-                  {dailyLiturgical.dateInfo.ethiopianDay === 27 && (
+                  {dailyDateInfo?.ethiopianDay === 27 && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-burgundy-800 px-3 py-1 text-xs font-bold text-sacredGold-300">
                       ★ {t('27th — Medhanealem Cathedral Feast', '፳፯ — የመድኃኔዓለም ካቴድራል በዓል')}
                     </span>
                   )}
                   {(() => {
                     const fast = getOrthodoxFastingForDate(
-                      dailyLiturgical.dateInfo.ethiopianYear,
-                      dailyLiturgical.dateInfo.ethiopianMonth,
-                      dailyLiturgical.dateInfo.ethiopianDay,
+                      dailyDateInfo.ethiopianYear,
+                      dailyDateInfo.ethiopianMonth,
+                      dailyDateInfo.ethiopianDay,
                     );
                     if (!fast) return null;
                     return (
@@ -168,8 +178,8 @@ export function HomePage() {
                 </div>
                 <h2 className="mt-3 font-serif text-2xl sm:text-3xl font-bold text-burgundy-900">
                   {lang === 'am'
-                    ? `${dailyLiturgical.dateInfo.weekdayNameAm}፣ ${dailyLiturgical.dateInfo.formattedGeezAm}`
-                    : `${dailyLiturgical.dateInfo.weekdayNameEn}, ${dailyLiturgical.dateInfo.formattedEn}`}
+                    ? `${dailyDateInfo.weekdayNameAm}፣ ${dailyDateInfo.formattedGeezAm}`
+                    : `${dailyDateInfo.weekdayNameEn}, ${dailyDateInfo.formattedEn}`}
                 </h2>
               </div>
 
@@ -189,9 +199,9 @@ export function HomePage() {
                 </p>
                 <p className="mt-2 font-serif text-xl font-bold text-burgundy-900 leading-snug">
                   {lang === 'am'
-                    ? dailyLiturgical.reading.metasebiyaAmharic
-                    : dailyLiturgical.reading.metasebiyaEnglish ||
-                      dailyLiturgical.reading.metasebiyaAmharic}
+                    ? dailyReading.metasebiyaAmharic
+                    : dailyReading.metasebiyaEnglish ||
+                      dailyReading.metasebiyaAmharic}
                 </p>
               </div>
 
@@ -199,14 +209,14 @@ export function HomePage() {
                 <p className="text-xs font-bold uppercase tracking-wider text-sacredGold-600">
                   {t('Daily Misbak', 'የቀኑ ምስባክ')}
                 </p>
-                {dailyLiturgical.reading.misbakGeEz ? (
+                {dailyReading.misbakGeEz ? (
                   <>
                     <p className="mt-2 text-sm font-semibold text-burgundy-900 whitespace-pre-line leading-relaxed">
-                      {dailyLiturgical.reading.misbakGeEz}
+                      {dailyReading.misbakGeEz}
                     </p>
-                    {dailyLiturgical.reading.misbakAmharic && (
+                    {dailyReading.misbakAmharic && (
                       <p className="mt-2 text-xs text-ink-700 border-t border-parchment-200 pt-2 leading-relaxed">
-                        {dailyLiturgical.reading.misbakAmharic}
+                        {dailyReading.misbakAmharic}
                       </p>
                     )}
                   </>
@@ -225,13 +235,13 @@ export function HomePage() {
                   <p className="text-xs font-bold uppercase tracking-wider text-sacredGold-600">
                     {t('Synaxarium', 'የዕለቱ ስንክሳር')}
                   </p>
-                  {dailyLiturgical.reading.synaxariumTitle && (
+                  {dailyReading.synaxariumTitle && (
                     <p className="mt-2 font-semibold text-sm text-burgundy-900">
-                      {dailyLiturgical.reading.synaxariumTitle}
+                      {dailyReading.synaxariumTitle}
                     </p>
                   )}
                   <p className="mt-1.5 text-xs text-ink-700 line-clamp-3 leading-relaxed">
-                    {dailyLiturgical.reading.synaxariumSummary ||
+                    {dailyReading.synaxariumSummary ||
                       t(
                         'Full Synaxarium biography for today can be expanded by administrators.',
                         'የዕለቱ ዝርዝር ስንክሳር ሲጨመር እዚህ ይነበባል።',
@@ -239,7 +249,7 @@ export function HomePage() {
                   </p>
                 </div>
 
-                {dailyLiturgical.reading.synaxariumSummary && (
+                {dailyReading.synaxariumSummary && (
                   <button
                     type="button"
                     onClick={() => setSynaxariumModalOpen(true)}
@@ -258,11 +268,11 @@ export function HomePage() {
                 <div className="flex items-start justify-between gap-3 border-b border-parchment-300 pb-3">
                   <div>
                     <p className="text-xs font-bold text-sacredGold-600">
-                      {dailyLiturgical.dateInfo.formattedGeezAm}
+                      {dailyDateInfo.formattedGeezAm}
                     </p>
                     <h3 className="mt-1 font-serif text-2xl font-bold text-burgundy-900">
-                      {dailyLiturgical.reading.synaxariumTitle ||
-                        dailyLiturgical.reading.metasebiyaAmharic}
+                      {dailyReading.synaxariumTitle ||
+                        dailyReading.metasebiyaAmharic}
                     </h3>
                   </div>
                   <button
@@ -275,7 +285,7 @@ export function HomePage() {
                   </button>
                 </div>
                 <p className="mt-4 text-sm text-ink-900 leading-relaxed whitespace-pre-line">
-                  {dailyLiturgical.reading.synaxariumSummary}
+                  {dailyReading.synaxariumSummary}
                 </p>
               </div>
             </div>
@@ -383,9 +393,9 @@ export function HomePage() {
           <div className="rounded-2xl border border-parchment-300 bg-parchment-50 p-8 text-sm text-ink-700">
             {t('Loading public deacon profiles...', 'የዲያቆናት መረጃ በመጫን ላይ...')}
           </div>
-        ) : data && data.featuredDeacons.length > 0 ? (
+        ) : featuredDeacons.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {data.featuredDeacons.map((deacon) => {
+            {featuredDeacons.map((deacon) => {
               const displayName = formatDeaconName(
                 deacon.fullName,
                 deacon.fullNameAm,
@@ -460,9 +470,9 @@ export function HomePage() {
                 {t('View all', 'ሁሉንም ይመልከቱ')}
               </Link>
             </div>
-            {data && data.activities.length > 0 ? (
+            {activities.length > 0 ? (
               <ul className="space-y-4">
-                {data.activities.map((item) => (
+                {activities.map((item) => (
                   <li
                     key={item.id}
                     className="border-b border-parchment-200 pb-3 last:border-b-0 last:pb-0"
@@ -501,9 +511,9 @@ export function HomePage() {
                 {t('View all', 'ሁሉንም ይመልከቱ')}
               </Link>
             </div>
-            {data && data.news.length > 0 ? (
+            {news.length > 0 ? (
               <ul className="space-y-4">
-                {data.news.map((item) => (
+                {news.map((item) => (
                   <li
                     key={item.id}
                     className="border-b border-parchment-200 pb-3 last:border-b-0 last:pb-0"
@@ -553,9 +563,9 @@ export function HomePage() {
           </Link>
         </div>
 
-        {data && data.gallery.length > 0 ? (
+        {gallery.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {data.gallery.map((item) => (
+            {gallery.map((item) => (
               <div
                 key={item.id}
                 className="overflow-hidden rounded-2xl border border-parchment-300 bg-parchment-50 shadow-sm"

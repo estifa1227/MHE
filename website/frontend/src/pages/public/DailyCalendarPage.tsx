@@ -14,16 +14,27 @@ export function DailyCalendarPage() {
   const [month, setMonth] = useState<number>(todayEc.month);
   const [day, setDay] = useState<number>(todayEc.day);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadDate = (m?: number, d?: number, y?: number) => {
     setLoading(true);
+    setError(null);
     publicApi
       .getDailyLiturgical(m && d ? { month: m, day: d, ...(y ? { year: y } : {}) } : undefined)
       .then((res) => {
+        if (!res?.dateInfo || !res?.reading) {
+          setData(null);
+          setError(t('Daily liturgical reading is temporarily unavailable.', 'የዕለቱ መታሰቢያ ለጊዜው አልተገኘም።'));
+          return;
+        }
         setData(res);
         setYear(res.dateInfo.ethiopianYear);
         setMonth(res.dateInfo.ethiopianMonth);
         setDay(res.dateInfo.ethiopianDay);
+      })
+      .catch(() => {
+        setData(null);
+        setError(t('Unable to load daily liturgical reading.', 'የዕለቱን መታሰቢያ መጫን አልተቻለም።'));
       })
       .finally(() => setLoading(false));
   };
@@ -70,15 +81,26 @@ export function DailyCalendarPage() {
         }}
       />
 
-      {loading || !data ? (
+      {loading ? (
         <div className="rounded-2xl border border-parchment-300 bg-parchment-50 p-8 text-sm">
           {t('Loading liturgical calendar...', 'በመጫን ላይ...')}
+        </div>
+      ) : !data?.dateInfo || !data?.reading ? (
+        <div className="rounded-2xl border border-parchment-300 bg-parchment-50 p-8 text-sm text-ink-700 flex flex-wrap items-center justify-between gap-3">
+          <span>{error ?? t('Daily liturgical reading is unavailable.', 'የዕለቱ መታሰቢያ አልተገኘም።')}</span>
+          <button
+            type="button"
+            onClick={() => loadDate(month, day, year)}
+            className="rounded-lg border border-burgundy-800 px-3 py-1.5 text-xs font-semibold text-burgundy-900 hover:bg-parchment-200"
+          >
+            {t('Retry', 'እንደገና ሞክር')}
+          </button>
         </div>
       ) : (
         <div className="space-y-6">
           <div
             className={`rounded-2xl border p-6 sm:p-8 shadow-sm ${
-              data.dateInfo.isPatronSaintDay
+              data.dateInfo?.isPatronSaintDay
                 ? 'border-sacredGold-500 bg-sacredGold-400/15'
                 : 'border-parchment-300 bg-parchment-50'
             }`}
@@ -88,7 +110,7 @@ export function DailyCalendarPage() {
                 <Calendar className="h-3.5 w-3.5" />
                 {data.isToday ? t('Today (Addis Ababa)', 'የዛሬ ቀን') : t('Selected Day', 'የተመረጠ ቀን')}
               </span>
-              {data.dateInfo.isPatronSaintDay && (
+              {data.dateInfo?.isPatronSaintDay && (
                 <span className="rounded-full bg-sacredGold-500 px-3 py-1 text-xs font-bold text-burgundy-950">
                   ★ {t('17th — Saint Stephen Patron Feast', '፲፯ — የሊቀ ዲያቆናት ቅዱስ እስጢፋኖስ መታሰቢያ')}
                 </span>

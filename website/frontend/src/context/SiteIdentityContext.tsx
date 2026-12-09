@@ -83,7 +83,7 @@ export function SiteIdentityProvider({ children }: { children: ReactNode }) {
   const refreshSiteIdentity = useCallback(async () => {
     try {
       const res = await publicApi.getSiteConfig();
-      if (res.siteIdentity) {
+      if (res?.siteIdentity && typeof res.siteIdentity === 'object') {
         const merged = normalizeLegacyBranding({
           ...DEFAULT_SITE_IDENTITY,
           ...res.siteIdentity,

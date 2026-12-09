@@ -468,7 +468,10 @@ async function refreshAccessTokenSilently(): Promise<string | null> {
       credentials: 'include',
     })
       .then(async (res) => {
-        if (!res.ok) return null;
+        const ct = (res.headers.get('content-type') ?? '').toLowerCase();
+        if (!res.ok || (!ct.includes('application/json') && !ct.includes('+json'))) {
+          return null;
+        }
         const data = (await res.json().catch(() => null)) as {
           accessToken?: string;
         } | null;
@@ -535,19 +538,48 @@ export async function apiRequest<T>(
     !NO_AUTO_REFRESH_PATHS.has(path),
   );
 
-  const payload = (await res.json().catch(() => ({}))) as {
-    error?: { code?: string; message?: string };
-  } & T;
+  if (res.status === 204) {
+    return {} as T;
+  }
+
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+  const isJsonContent =
+    contentType.includes('application/json') || contentType.includes('+json');
 
   if (!res.ok) {
+    const errorPayload = isJsonContent
+      ? ((await res.json().catch(() => ({}))) as {
+          error?: { code?: string; message?: string };
+        })
+      : {};
     throw new ApiClientError(
       res.status,
-      payload.error?.code ?? 'API_ERROR',
-      payload.error?.message ?? 'Request failed',
+      errorPayload.error?.code ??
+        (res.status === 405 ? 'METHOD_NOT_ALLOWED' : 'API_ERROR'),
+      errorPayload.error?.message ??
+        (res.status === 405
+          ? 'API endpoint rejected request method (verify API proxy configuration).'
+          : 'Request failed'),
     );
   }
 
-  return payload;
+  if (!isJsonContent) {
+    throw new ApiClientError(
+      502,
+      'INVALID_API_RESPONSE',
+      'Expected a JSON API response but received non-JSON content.',
+    );
+  }
+
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new ApiClientError(
+      502,
+      'INVALID_JSON_RESPONSE',
+      'Received malformed JSON from the API server.',
+    );
+  }
 }
 
 export const publicApi = {
