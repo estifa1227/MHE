@@ -63,18 +63,39 @@ function parseBoundedTimeout(raw: string | undefined): number {
   return Math.min(120_000, Math.max(10, parsed));
 }
 
+export class ProxyConfigError extends Error {
+  public readonly reason: 'missing' | 'invalid';
+
+  constructor(reason: 'missing' | 'invalid', message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
 export function resolveBackendTargetUrl(
   requestUrl: string,
   rawBackendOrigin: string | undefined,
 ): URL {
-  const trimmed = rawBackendOrigin?.trim() ?? '';
+  const trimmed = (rawBackendOrigin ?? '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim();
   if (!trimmed) {
-    throw new Error('BACKEND_ORIGIN is not configured');
+    throw new ProxyConfigError('missing', 'BACKEND_ORIGIN is not configured');
   }
 
-  const originUrl = new URL(trimmed);
+  let originUrl: URL;
+  try {
+    originUrl = new URL(trimmed);
+  } catch {
+    throw new ProxyConfigError('invalid', 'BACKEND_ORIGIN is not a valid URL');
+  }
+
   if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') {
-    throw new Error('BACKEND_ORIGIN must use http or https');
+    throw new ProxyConfigError(
+      'invalid',
+      'BACKEND_ORIGIN must use http or https',
+    );
   }
 
   const incoming = new URL(requestUrl);
@@ -151,17 +172,26 @@ export async function proxyApiRequest(
   context: PagesFunctionContext<PagesProxyEnv>,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
-  const { request, env } = context;
+  const { request } = context;
+  const env = context.env ?? {};
 
   let targetUrl: URL;
   try {
     targetUrl = resolveBackendTargetUrl(request.url, env.BACKEND_ORIGIN);
-  } catch {
-    console.error('Pages API proxy misconfigured: invalid or missing BACKEND_ORIGIN');
+  } catch (error) {
+    const isMissing =
+      error instanceof ProxyConfigError && error.reason === 'missing';
+    console.error(
+      isMissing
+        ? 'Pages API proxy misconfigured: BACKEND_ORIGIN is missing in this environment'
+        : 'Pages API proxy misconfigured: BACKEND_ORIGIN is not a valid http/https URL',
+    );
     return jsonError(
       500,
       'PROXY_MISCONFIGURED',
-      'API proxy target is not configured properly.',
+      isMissing
+        ? 'API proxy target BACKEND_ORIGIN is missing in this Cloudflare Pages environment (set it for both Production and Preview, then redeploy).'
+        : 'API proxy target BACKEND_ORIGIN must be a valid http or https URL.',
     );
   }
 

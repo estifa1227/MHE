@@ -37,13 +37,13 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
     expect(
       resolveBackendTargetUrl(
         'https://mahbere.pages.dev/api/public/content?category=NEWS&limit=5',
-        'https://api.onrender.com/',
+        '"https://api.onrender.com/"',
       ).toString(),
     ).toBe('https://api.onrender.com/api/public/content?category=NEWS&limit=5');
 
     expect(() =>
       resolveBackendTargetUrl('https://mahbere.pages.dev/api/health', ''),
-    ).toThrow(/BACKEND_ORIGIN/);
+    ).toThrow(/BACKEND_ORIGIN is not configured/);
 
     expect(() =>
       resolveBackendTargetUrl(
@@ -144,7 +144,26 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
     );
     expect(misconfigRes.status).toBe(500);
     expect(await misconfigRes.json()).toMatchObject({
-      error: { code: 'PROXY_MISCONFIGURED' },
+      error: {
+        code: 'PROXY_MISCONFIGURED',
+        message: expect.stringContaining('missing in this Cloudflare Pages environment'),
+      },
+    });
+
+    const invalidOriginRes = await proxyApiRequest(
+      makeContext(
+        'https://mahbere.pages.dev/api/health',
+        {},
+        { BACKEND_ORIGIN: 'not-a-valid-url' },
+      ),
+      vi.fn<typeof fetch>(),
+    );
+    expect(invalidOriginRes.status).toBe(500);
+    expect(await invalidOriginRes.json()).toMatchObject({
+      error: {
+        code: 'PROXY_MISCONFIGURED',
+        message: expect.stringContaining('valid http or https URL'),
+      },
     });
 
     // 2. Upstream HTTP 401/403/500 preserved verbatim
