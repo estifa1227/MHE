@@ -372,4 +372,46 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
     expect(viteConfigRaw).toContain('navigateFallbackDenylist: [/^\\/api\\//]');
     expect(viteConfigRaw).toContain("handler: 'NetworkOnly'");
   });
+
+  it('forwards POST /api/auth/refresh through root functions/api/[[path]].ts without returning 405', async () => {
+    const rootProxy = await import('../../../functions/api/[[path]].js');
+    expect(typeof rootProxy.onRequest).toBe('function');
+
+    const mockFetch = vi.fn<typeof fetch>(async (input, init) => {
+      expect(String(input)).toBe(
+        'https://mahbere-api.example.onrender.com/api/auth/refresh',
+      );
+      expect(init?.method).toBe('POST');
+      const hdrs = new Headers(init?.headers);
+      expect(hdrs.get('cookie')).toBe('mahbere_refresh_token=live-cookie');
+
+      const outHeaders = new Headers({ 'Content-Type': 'application/json' });
+      outHeaders.append(
+        'Set-Cookie',
+        'mahbere_refresh_token=rotated-cookie; Path=/api/auth; HttpOnly; Secure; SameSite=Lax',
+      );
+      return new Response(JSON.stringify({ accessToken: 'new-jwt' }), {
+        status: 200,
+        headers: outHeaders,
+      });
+    });
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mockFetch;
+    try {
+      const res = await rootProxy.onRequest(
+        makeContext('https://saint-stephen-mahbere.pages.dev/api/auth/refresh', {
+          method: 'POST',
+          headers: { Cookie: 'mahbere_refresh_token=live-cookie' },
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ accessToken: 'new-jwt' });
+      expect(res.headers.getSetCookie()).toEqual([
+        'mahbere_refresh_token=rotated-cookie; Path=/api/auth; HttpOnly; Secure; SameSite=Lax',
+      ]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

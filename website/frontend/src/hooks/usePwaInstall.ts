@@ -1,27 +1,119 @@
 import { useCallback, useEffect, useState } from 'react';
 
-interface BeforeInstallPromptEvent extends Event {
+export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+export const INSTALL_DISMISS_KEY = 'mahbere_pwa_install_dismissed';
 const FIREFOX_TIP_DISMISS_KEY = 'mahbere_pwa_firefox_tip_dismissed';
-const FIREFOX_TIP_EVENT = 'mahbere-firefox-tip-dismissed';
+
+let sharedDeferredPrompt: BeforeInstallPromptEvent | null = null;
+let listenersAttached = false;
+const subscribers = new Set<() => void>();
+
+function safeReadStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeWriteStorage(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts
+  }
+}
+
+function notifySubscribers(): void {
+  for (const listener of subscribers) {
+    listener();
+  }
+}
+
+function detectStandalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  const matchesStandalone =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(display-mode: standalone)').matches;
+  return (
+    matchesStandalone ||
+    Boolean((navigator as { standalone?: boolean }).standalone)
+  );
+}
+
+export function processBeforeInstallPromptEvent(e: Event): boolean {
+  if (detectStandalone() || safeReadStorage(INSTALL_DISMISS_KEY) === '1') {
+    // Do not suppress browser-native install UI if the custom prompt was dismissed
+    return false;
+  }
+  e.preventDefault();
+  sharedDeferredPrompt = e as BeforeInstallPromptEvent;
+  notifySubscribers();
+  return true;
+}
+
+function onBeforeInstall(e: Event): void {
+  processBeforeInstallPromptEvent(e);
+}
+
+export function getDeferredInstallPromptForTests(): BeforeInstallPromptEvent | null {
+  return sharedDeferredPrompt;
+}
+
+export async function triggerInstallPrompt(): Promise<boolean> {
+  const promptEvent = sharedDeferredPrompt;
+  if (!promptEvent) return false;
+  sharedDeferredPrompt = null;
+  notifySubscribers();
+  try {
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    return choice.outcome === 'accepted';
+  } catch {
+    return false;
+  }
+}
+
+function onAppInstalled(): void {
+  sharedDeferredPrompt = null;
+  notifySubscribers();
+}
+
+function ensureGlobalListeners(): void {
+  if (typeof window === 'undefined' || listenersAttached) return;
+  listenersAttached = true;
+  window.addEventListener('beforeinstallprompt', onBeforeInstall);
+  window.addEventListener('appinstalled', onAppInstalled);
+}
+
+export function resetPwaInstallForTests(): void {
+  if (typeof window !== 'undefined' && listenersAttached) {
+    window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+    window.removeEventListener('appinstalled', onAppInstalled);
+  }
+  listenersAttached = false;
+  sharedDeferredPrompt = null;
+  subscribers.clear();
+}
 
 export function usePwaInstall() {
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
+  const [, setVersion] = useState(0);
   const [isIosSafari, setIsIosSafari] = useState(false);
   const [isAndroidFirefox, setIsAndroidFirefox] = useState(false);
-  const [firefoxTipDismissed, setFirefoxTipDismissed] = useState(
-    () => localStorage.getItem(FIREFOX_TIP_DISMISS_KEY) === '1',
+  const [installDismissed, setInstallDismissed] = useState(
+    () => safeReadStorage(INSTALL_DISMISS_KEY) === '1',
   );
-  const [isStandalone, setIsStandalone] = useState(false);
+  const [firefoxTipDismissed, setFirefoxTipDismissed] = useState(
+    () => safeReadStorage(FIREFOX_TIP_DISMISS_KEY) === '1',
+  );
+  const [isStandalone, setIsStandalone] = useState(() => detectStandalone());
 
   useEffect(() => {
-    const standalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      Boolean((navigator as { standalone?: boolean }).standalone);
+    const standalone = detectStandalone();
     setIsStandalone(standalone);
     if (standalone) return;
 
@@ -36,60 +128,53 @@ export function usePwaInstall() {
       setIsAndroidFirefox(true);
     }
 
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
+    ensureGlobalListeners();
 
-    const onAppInstalled = () => {
-      setDeferredPrompt(null);
-      setIsIosSafari(false);
-      setIsAndroidFirefox(false);
-      setIsStandalone(true);
+    const sync = () => {
+      setInstallDismissed(safeReadStorage(INSTALL_DISMISS_KEY) === '1');
+      setFirefoxTipDismissed(safeReadStorage(FIREFOX_TIP_DISMISS_KEY) === '1');
+      setIsStandalone(detectStandalone());
+      setVersion((v) => v + 1);
     };
+    subscribers.add(sync);
 
-    const onFirefoxTipDismissed = () => {
-      setFirefoxTipDismissed(true);
-    };
-
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    window.addEventListener('appinstalled', onAppInstalled);
-    window.addEventListener(FIREFOX_TIP_EVENT, onFirefoxTipDismissed);
     return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onAppInstalled);
-      window.removeEventListener(FIREFOX_TIP_EVENT, onFirefoxTipDismissed);
+      subscribers.delete(sync);
     };
   }, []);
 
-  const promptInstall = useCallback(async () => {
-    if (!deferredPrompt) return false;
-    await deferredPrompt.prompt();
-    const choice = await deferredPrompt.userChoice;
-    if (choice.outcome === 'accepted') {
-      setDeferredPrompt(null);
-      return true;
-    }
-    return false;
-  }, [deferredPrompt]);
+  const promptInstall = useCallback(async (): Promise<boolean> => {
+    return triggerInstallPrompt();
+  }, []);
+
+  const dismissInstallPrompt = useCallback(() => {
+    safeWriteStorage(INSTALL_DISMISS_KEY, '1');
+    sharedDeferredPrompt = null;
+    setInstallDismissed(true);
+    notifySubscribers();
+  }, []);
 
   const dismissFirefoxTip = useCallback(() => {
-    localStorage.setItem(FIREFOX_TIP_DISMISS_KEY, '1');
+    safeWriteStorage(FIREFOX_TIP_DISMISS_KEY, '1');
     setFirefoxTipDismissed(true);
-    window.dispatchEvent(new Event(FIREFOX_TIP_EVENT));
+    notifySubscribers();
   }, []);
 
   const showAndroidFirefoxTip =
     isAndroidFirefox && !firefoxTipDismissed && !isStandalone;
+  const canPromptInstall = Boolean(sharedDeferredPrompt) && !isStandalone;
 
   return {
-    canPromptInstall: Boolean(deferredPrompt) && !isStandalone,
+    canPromptInstall,
+    installDismissed,
     isIosSafari: isIosSafari && !isStandalone,
     isAndroidFirefox: showAndroidFirefoxTip,
+    dismissInstallPrompt,
     dismissFirefoxTip,
     isInstallAvailable:
-      (Boolean(deferredPrompt) || isIosSafari || showAndroidFirefoxTip) &&
-      !isStandalone,
+      !installDismissed &&
+      !isStandalone &&
+      (canPromptInstall || isIosSafari || showAndroidFirefoxTip),
     isStandalone,
     promptInstall,
   };

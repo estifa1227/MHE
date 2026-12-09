@@ -7,6 +7,7 @@ import { SiteIdentityProvider } from './context/SiteIdentityContext';
 import { PublicLayout } from './components/PublicLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 import { HomePage } from './pages/public/HomePage';
 import { AboutPage } from './pages/public/AboutPage';
@@ -143,8 +144,9 @@ export function App() {
       <LanguageProvider>
         <SiteIdentityProvider>
           <AuthProvider>
-            <BrowserRouter>
-            <Suspense fallback={<RouteLoadingFallback />}>
+            <ErrorBoundary>
+              <BrowserRouter>
+                <Suspense fallback={<RouteLoadingFallback />}>
               <Routes>
             {/* Public Website Routes */}
             <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
@@ -332,6 +334,7 @@ export function App() {
             </Suspense>
             <InstallAppPrompt />
           </BrowserRouter>
+          </ErrorBoundary>
         </AuthProvider>
       </SiteIdentityProvider>
     </LanguageProvider>

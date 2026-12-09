@@ -1,9 +1,6 @@
-import { useState } from 'react';
 import { Download, Info, Share, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
-
-const DISMISS_KEY = 'mahbere_pwa_install_dismissed';
 
 export function InstallAppPrompt() {
   const { t } = useLanguage();
@@ -11,15 +8,13 @@ export function InstallAppPrompt() {
     canPromptInstall,
     isIosSafari,
     isAndroidFirefox,
+    dismissInstallPrompt,
     dismissFirefoxTip,
     isInstallAvailable,
     promptInstall,
   } = usePwaInstall();
-  const [dismissed, setDismissed] = useState(
-    () => localStorage.getItem(DISMISS_KEY) === '1',
-  );
 
-  if (dismissed || !isInstallAvailable) {
+  if (!isInstallAvailable) {
     return null;
   }
 
@@ -27,9 +22,8 @@ export function InstallAppPrompt() {
     if (isAndroidFirefox && !canPromptInstall) {
       dismissFirefoxTip();
     } else {
-      localStorage.setItem(DISMISS_KEY, '1');
+      dismissInstallPrompt();
     }
-    setDismissed(true);
   };
 
   return (
