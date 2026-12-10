@@ -12,7 +12,8 @@
     "workers/cron-scheduler"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w @mahbere/shared && npm run build -w @mahbere/frontend",
+    "build:all": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",

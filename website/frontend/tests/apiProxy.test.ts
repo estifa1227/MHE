@@ -10,6 +10,7 @@ import {
   type PagesProxyEnv,
 } from '../functions/api/[[path]].js';
 import { handleDailyLiturgicalRequest } from '../functions/api/public/daily-liturgical.js';
+import workerEntry from '../worker.js';
 
 const FRONTEND_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -577,5 +578,35 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
       params: {},
     });
     expect(badMethodRes.status).toBe(405);
+  });
+
+  it('dispatches /api/public/daily-liturgical, /api/* proxy, and static ASSETS cleanly from Worker entrypoint', async () => {
+    const assetsFetch = vi.fn(async () => new Response('SPA HTML', { status: 200 }));
+
+    // Static / SPA request -> ASSETS.fetch
+    const spaRes = await workerEntry.fetch(
+      new Request('https://saint-stephen-mahbere.workers.dev/about'),
+      { ASSETS: { fetch: assetsFetch } },
+    );
+    expect(assetsFetch).toHaveBeenCalledTimes(1);
+    expect(await spaRes.text()).toBe('SPA HTML');
+
+    // /api/health without BACKEND_ORIGIN -> JSON 500 error (not SPA HTML)
+    const apiRes = await workerEntry.fetch(
+      new Request('https://saint-stephen-mahbere.workers.dev/api/health'),
+      { ASSETS: { fetch: assetsFetch } },
+    );
+    expect(apiRes.status).toBe(500);
+    expect(assetsFetch).toHaveBeenCalledTimes(1);
+
+    // /api/public/daily-liturgical with invalid date -> 400 JSON from daily-liturgical handler
+    const litRes = await workerEntry.fetch(
+      new Request(
+        'https://saint-stephen-mahbere.workers.dev/api/public/daily-liturgical?date=bad',
+      ),
+      { ASSETS: { fetch: assetsFetch } },
+    );
+    expect(litRes.status).toBe(400);
+    expect(assetsFetch).toHaveBeenCalledTimes(1);
   });
 });
