@@ -33,8 +33,11 @@ const FALLBACK_SITE_IDENTITY = {
   emblemQuoteAm: '«በእምነትና በመንፈስ ቅዱስ ጸጋ ተሞልቶ በሕዝብ መካከል ታላቅ አገልግሎትን ይፈጽም ነበር።»',
   contactLocationEn: 'Arba Minch, Ethiopia (De/Me/Medhanealem Cathedral)',
   contactLocationAm: 'አርባምንጭ፣ ኢትዮጵያ (ደ/መ/መድኃኔዓለም ካቴድራል)',
-  contactEmail: '',
-  contactPhone: '',
+  contactEmail: 'info@mahbere.org',
+  contactPhone: '+251 46 881 0000',
+  telegramUrl: 'https://t.me/saint_stephen_mahbere',
+  facebookUrl: 'https://facebook.com/saintstephenmahbere',
+  youtubeUrl: 'https://youtube.com/@saintstephenmahbere',
   footerTaglineEn:
     'Upholding the spiritual legacy of Liqe Deacons Saint Stephen through liturgical service, deacon formation, and support for rural churches.',
   footerTaglineAm:
@@ -74,8 +77,8 @@ const FALLBACK_DAILY_LITURGICAL = {
     ethiopianYear: null,
     metasebiyaAmharic: 'ሊቀ ዲያቆናት ቅዱስ እስጢፋኖስ ቀዳሚ ሰማዕት',
     metasebiyaEnglish: 'Liqe Deacons Saint Stephen the Protomartyr',
-    misbakGeEz: 'ዘአንበረ ጽድቆ በላዕለ ርእሱ፤\nወተአምነ በእግዚአብሔር አምላኩ።',
-    misbakAmharic: 'ጽድቁን በራሱ ላይ ያደረገ፥ በአምላኩም በእግዚአብሔር የታመነ ሰው ምስጉን ነው።',
+    misbakGeEz: 'መዝ· ፻፬ ቍ· ፲፬ – ፲፭\nዘአንበረ ጽድቆ በላዕለ ርእሱ፤\nወተአምነ በእግዚአብሔር አምላኩ።',
+    misbakAmharic: 'ወንጌል፦ ሉቃስ ም· ፬ ቍ· ፳፭ – ፵፫ • ቅዳሴ፦ ዘእግዝእትነ',
     synaxariumTitle: 'የሊቀ ዲያቆናት ቅዱስ እስጢፋኖስ ወርሃዊ መታሰቢያ',
     synaxariumSummary:
       'ቅዱስ እስጢፋኖስ በሐዋርያት የተመረጠ የመጀመሪያው ሊቀ ዲያቆናት እና ቀዳሚ ሰማዕት ሲሆን በእምነትና በመንፈስ ቅዱስ ጸጋ ተሞልቶ ታላቅ አገልግሎትን የፈጸመ ቅዱስ አባት ነው።',
@@ -178,8 +181,34 @@ async function setupApiRoutes(page) {
           body: JSON.stringify({
             about: [],
             missions: [],
-            activities: [],
-            news: [],
+            activities: [
+              {
+                id: 'act-1',
+                type: 'ACTIVITY',
+                titleEn: 'Rural Church Liturgical Support',
+                titleAm: 'የገጠር አብያተ ክርስቲያናት ድጋፍ',
+                bodyEn: 'Providing vestments, service books, and deacon outreach to rural parishes around Arba Minch.',
+                bodyAm: 'በአርባምንጭ ዙሪያ ላሉ የገጠር አብያተ ክርስቲያናት ንዋየ ቅድሳት እና የቅዳሴ አገልግሎት ድጋፍ ማድረግ።',
+                imageUrl: null,
+                isPublished: true,
+                publishedAt: new Date().toISOString(),
+                createdAt: new Date().toISOString(),
+              },
+            ],
+            news: [
+              {
+                id: 'news-1',
+                type: 'NEWS',
+                titleEn: 'Monthly Saint Stephen Gathering (17th)',
+                titleAm: 'ወርሃዊ የሊቀ ዲያቆናት ቅዱስ እስጢፋኖስ መታሰቢያ',
+                bodyEn: 'All Mahbere deacons gather on the first Sunday following the 17th at Arba Minch Medhanealem Cathedral.',
+                bodyAm: 'ከየወሩ ፲፯ በኋላ በሚመጣው የመጀመሪያ እሑድ በአርባምንጭ መድኃኔዓለም ካቴድራል ወርሃዊ መንፈሳዊ ጉባኤ ይካሄዳል።',
+                imageUrl: null,
+                isPublished: true,
+                publishedAt: new Date().toISOString(),
+                createdAt: new Date().toISOString(),
+              },
+            ],
             gallery: [],
             featuredDeacons: [
               {
@@ -200,6 +229,58 @@ async function setupApiRoutes(page) {
             ],
             siteIdentity: FALLBACK_SITE_IDENTITY,
           }),
+        });
+        return;
+      }
+
+      if (apiPath === '/api/public/content') {
+        const contentType = url.searchParams.get('type') || 'NEWS';
+        const itemsByType = {
+          ACTIVITY: [
+            {
+              id: 'act-1',
+              type: 'ACTIVITY',
+              titleEn: 'Rural Church Liturgical Support',
+              titleAm: 'የገጠር አብያተ ክርስቲያናት ድጋፍ',
+              bodyEn: 'Providing vestments, service books, and deacon outreach to rural parishes around Arba Minch.',
+              bodyAm: 'በአርባምንጭ ዙሪያ ላሉ የገጠር አብያተ ክርስቲያናት ንዋየ ቅድሳት እና የቅዳሴ አገልግሎት ድጋፍ ማድረግ።',
+              imageUrl: null,
+              isPublished: true,
+              publishedAt: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
+            },
+            {
+              id: 'act-2',
+              type: 'ACTIVITY',
+              titleEn: 'Sunday School & Deacon Formation',
+              titleAm: 'የሰንበት ትምህርት እና የዲያቆናት ሥልጠና',
+              bodyEn: 'Weekly Zema, Ge\'ez reading, and liturgical service mentorship for young deacons.',
+              bodyAm: 'ለወጣት ዲያቆናት ሳምንታዊ የዜማ፣ የግዕዝ እና የቅዳሴ አገልግሎት ሥልጠና።',
+              imageUrl: null,
+              isPublished: true,
+              publishedAt: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
+            },
+          ],
+          NEWS: [
+            {
+              id: 'news-1',
+              type: 'NEWS',
+              titleEn: 'Monthly Saint Stephen Gathering (17th)',
+              titleAm: 'ወርሃዊ የሊቀ ዲያቆናት ቅዱስ እስጢፋኖስ መታሰቢያ',
+              bodyEn: 'All Mahbere deacons gather on the first Sunday following the 17th at Arba Minch Medhanealem Cathedral.',
+              bodyAm: 'ከየወሩ ፲፯ በኋላ በሚመጣው የመጀመሪያ እሑድ በአርባምንጭ መድኃኔዓለም ካቴድራል ወርሃዊ መንፈሳዊ ጉባኤ ይካሄዳል።',
+              imageUrl: null,
+              isPublished: true,
+              publishedAt: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ items: itemsByType[contentType] ?? [] }),
         });
         return;
       }
@@ -340,10 +421,15 @@ async function setupApiRoutes(page) {
   });
 }
 
-async function installGuideOverlay(context) {
-  await context.addInitScript(() => {
+async function installGuideOverlay(context, isMobile) {
+  await context.addInitScript(({ mobileMode }) => {
     try {
-      localStorage.setItem('mahbere_pwa_install_dismissed', '1');
+      if (mobileMode) {
+        localStorage.removeItem('mahbere_pwa_install_dismissed');
+      } else {
+        localStorage.setItem('mahbere_pwa_install_dismissed', '1');
+      }
+      localStorage.setItem('mahbere-theme', 'light');
       if (!localStorage.getItem('mahbere_lang_v2')) {
         localStorage.setItem('mahbere_lang_v2', 'am');
       }
@@ -358,6 +444,7 @@ async function installGuideOverlay(context) {
         const style = document.createElement('style');
         style.id = 'mahbere-guide-styles';
         style.textContent = `
+          ${mobileMode ? 'div.fixed.bottom-20.z-40 { display: none !important; }' : ''}
           #mahbere-guide-cursor {
             position: fixed;
             left: -100px;
@@ -414,9 +501,9 @@ async function installGuideOverlay(context) {
           }
           #mahbere-guide-badge {
             position: fixed;
-            left: 16px;
-            bottom: 16px;
-            max-width: calc(100vw - 32px);
+            left: ${mobileMode ? '12px' : '16px'};
+            ${mobileMode ? 'top: 64px;' : 'bottom: 16px;'}
+            max-width: calc(100vw - 24px);
             padding: 8px 14px;
             border-radius: 9999px;
             background: rgba(43, 11, 14, 0.9);
@@ -497,7 +584,7 @@ async function installGuideOverlay(context) {
     } else {
       ensureOverlay();
     }
-  });
+  }, { mobileMode: isMobile });
 }
 
 async function setGuideBadge(page, text) {
@@ -582,6 +669,19 @@ async function highlightAndType(page, locator, text) {
   await page.waitForTimeout(350);
 }
 
+async function highlightLocator(page, locator, pauseMs = 1800) {
+  await locator.waitFor({ state: 'visible', timeout: 10000 });
+  await smoothScrollToLocator(page, locator);
+  await page.waitForTimeout(160);
+  const box = await locator.boundingBox();
+  if (!box) return;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.evaluate(({ cx, cy }) => window.__guideMoveCursor?.(cx, cy), { cx: x, cy: y });
+  await page.mouse.move(x, y, { steps: 14 });
+  await page.waitForTimeout(pauseMs);
+}
+
 async function runWalkthrough(browser, mode) {
   const isMobile = mode === 'mobile';
   const viewport = isMobile ? { width: 390, height: 844 } : { width: 1280, height: 720 };
@@ -594,28 +694,48 @@ async function runWalkthrough(browser, mode) {
     ...(isMobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}),
   });
 
-  await installGuideOverlay(context);
+  await installGuideOverlay(context, isMobile);
   const page = await context.newPage();
   await setupApiRoutes(page);
 
   console.log(`\n[${mode.toUpperCase()}] Starting walkthrough against ${BASE_URL}...`);
 
-  // 1. Public Home
+  // 1. Public Home & Install App CTA
   await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
   await page.locator('h1').first().waitFor({ state: 'visible', timeout: 10000 });
-  await setGuideBadge(page, '፩. ቀዳሚ ገጽ • Public Home');
+  if (isMobile) {
+    await page.evaluate(() => {
+      const evt = new Event('beforeinstallprompt', { cancelable: true });
+      Object.assign(evt, {
+        prompt: async () => {},
+        userChoice: Promise.resolve({ outcome: 'dismissed' }),
+      });
+      window.dispatchEvent(evt);
+    });
+    await page.waitForTimeout(350);
+  }
+  await setGuideBadge(page, '፩. ቀዳሚ ገጽ እና የመተግበሪያ መጫኛ • Home & Install App');
   await page.evaluate(
     ({ x, y }) => window.__guideMoveCursor?.(x, y),
-    { x: viewport.width * 0.5, y: viewport.height * 0.45 },
+    { x: viewport.width * 0.5, y: viewport.height * 0.42 },
   );
   await page.waitForTimeout(2600);
 
-  const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
-  await smoothScrollTo(page, Math.round(pageHeight * 0.28), 1100);
-  await page.waitForTimeout(2300);
+  if (isMobile) {
+    const heroInstallBtn = page
+      .locator('main button:has-text("መተግበሪያውን ጫን"):visible, main button:has-text("Install App"):visible')
+      .first();
+    if (await heroInstallBtn.isVisible().catch(() => false)) {
+      await highlightLocator(page, heroInstallBtn, 2500);
+    }
+  }
 
-  await smoothScrollTo(page, Math.round(pageHeight * 0.58), 1100);
-  await page.waitForTimeout(2200);
+  const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+  await smoothScrollTo(page, Math.round(pageHeight * 0.25), 1100);
+  await page.waitForTimeout(2800);
+
+  await smoothScrollTo(page, Math.round(pageHeight * 0.42), 1100);
+  await page.waitForTimeout(2600);
 
   await smoothScrollTo(page, 0, 1000);
   await page.waitForTimeout(1200);
@@ -625,42 +745,65 @@ async function runWalkthrough(browser, mode) {
   const themeBtn = page
     .locator('header button[aria-label*="ገጽታ"]:visible, header button[aria-label*="mode"]:visible')
     .first();
-  await highlightAndClick(page, themeBtn, { pauseBefore: 550, pauseAfter: 2500 });
+  await highlightAndClick(page, themeBtn, { pauseBefore: 550, pauseAfter: 2600 });
 
   await smoothScrollTo(page, Math.round(pageHeight * 0.25), 950);
-  await page.waitForTimeout(2200);
+  await page.waitForTimeout(2600);
   await smoothScrollTo(page, 0, 900);
   await page.waitForTimeout(700);
 
-  // Toggle back to light parchment mode to demonstrate both themes cleanly
-  await highlightAndClick(page, themeBtn, { pauseBefore: 450, pauseAfter: 1600 });
+  // Toggle back to light parchment mode to showcase both themes cleanly
+  await highlightAndClick(page, themeBtn, { pauseBefore: 450, pauseAfter: 1800 });
 
-  // 3. Ethiopian Calendar
-  await setGuideBadge(page, '፫. የኢትዮጵያ ዘመን አቆጣጠር • Ethiopian Calendar');
+  // 3. Bottom Navigation Tabs & "More" Drawer (on mobile) / Ethiopian Calendar
   if (isMobile) {
-    const menuBtn = page
-      .locator('header button[aria-label*="ምናሌውን"]:visible, header button[aria-label*="navigation menu"]:visible')
-      .first();
-    await highlightAndClick(page, menuBtn, { pauseBefore: 450, pauseAfter: 1400 });
+    const mobileBottomNav = page.locator(
+      'nav[aria-label*="ሞባይል"], nav[aria-label*="Mobile bottom"]',
+    );
 
-    const drawerCalendarLink = page.locator('aside nav a[href="/daily-calendar"]').first();
-    await highlightAndClick(page, drawerCalendarLink, { pauseBefore: 500, pauseAfter: 2200 });
+    await setGuideBadge(page, '፫. ተግባራት እና ዜና • Bottom Navigation Tabs');
+    const activitiesTab = mobileBottomNav.locator('a[href="/activities"]:visible').first();
+    await highlightAndClick(page, activitiesTab, { pauseBefore: 550, pauseAfter: 2600 });
+
+    const newsTab = mobileBottomNav.locator('a[href="/news"]:visible').first();
+    await highlightAndClick(page, newsTab, { pauseBefore: 550, pauseAfter: 2600 });
+
+    await setGuideBadge(page, '፬. ተጨማሪ ዝርዝር • More Drawer & Install App');
+    const moreTab = mobileBottomNav.locator('button:visible').first();
+    await highlightAndClick(page, moreTab, { pauseBefore: 550, pauseAfter: 2500 });
+
+    const sheetDialog = page.locator('section[role="dialog"]:visible').first();
+    const sheetContactLink = sheetDialog.locator('a[href="/contact"]:visible').first();
+    if (await sheetContactLink.isVisible().catch(() => false)) {
+      await highlightLocator(page, sheetContactLink, 1500);
+    }
+    const sheetInstallBtn = sheetDialog
+      .locator('button:has-text("መተግበሪያውን ጫን"):visible, button:has-text("Install App"):visible')
+      .first();
+    if (await sheetInstallBtn.isVisible().catch(() => false)) {
+      await highlightLocator(page, sheetInstallBtn, 1600);
+    }
+
+    await setGuideBadge(page, '፭. የኢትዮጵያ ዘመን አቆጣጠር • 13-Month Calendar');
+    const sheetCalendarLink = sheetDialog.locator('a[href="/daily-calendar"]:visible').first();
+    await highlightAndClick(page, sheetCalendarLink, { pauseBefore: 550, pauseAfter: 2600 });
   } else {
+    await setGuideBadge(page, '፫. የኢትዮጵያ ዘመን አቆጣጠር • Ethiopian Calendar');
     const calendarLink = page
       .locator('main a[href="/daily-calendar"]:visible, footer a[href="/daily-calendar"]:visible')
       .first();
-    await highlightAndClick(page, calendarLink, { pauseBefore: 550, pauseAfter: 2400 });
+    await highlightAndClick(page, calendarLink, { pauseBefore: 550, pauseAfter: 2500 });
   }
 
   await page.locator('h1').first().waitFor({ state: 'visible', timeout: 10000 });
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1600);
 
   // Toggle Ge'ez numerals on the calendar grid
   const geezBtn = page
     .locator('main button:has-text("ግዕዝ"):visible, main button:has-text("Ge\'ez"):visible')
     .first();
   if (await geezBtn.isVisible().catch(() => false)) {
-    await highlightAndClick(page, geezBtn, { pauseBefore: 500, pauseAfter: 2000 });
+    await highlightAndClick(page, geezBtn, { pauseBefore: 550, pauseAfter: 2500 });
   }
 
   // Click the 17th day (Saint Stephen Patron Feast)
@@ -669,28 +812,32 @@ async function runWalkthrough(browser, mode) {
     .filter({ hasText: /^(17|፲፯)/ })
     .first();
   if (await day17Btn.isVisible().catch(() => false)) {
-    await highlightAndClick(page, day17Btn, { pauseBefore: 500, pauseAfter: 2200 });
+    await highlightAndClick(page, day17Btn, { pauseBefore: 550, pauseAfter: 2500 });
   }
 
   // Scroll down to Daily Commemoration, Misbak & Synaxarium
   const calHeight = await page.evaluate(() => document.documentElement.scrollHeight);
-  await smoothScrollTo(page, Math.round(calHeight * 0.52), 1100);
-  await page.waitForTimeout(2500);
+  await smoothScrollTo(page, Math.round(calHeight * 0.54), 1100);
+  await page.waitForTimeout(2800);
 
-  // 4. Login / Portal Preview
-  await setGuideBadge(page, '፬. የአባላት መግቢያ • Deacon Portal Preview');
+  // Member Portal & Telegram Link Section
+  await setGuideBadge(
+    page,
+    isMobile
+      ? '፮. የአባላት ፖርታል • Member Portal Login'
+      : '፬. የአባላት መግቢያ • Deacon Portal Preview',
+  );
   if (isMobile) {
-    await smoothScrollTo(page, 0, 800);
-    const menuBtn = page
-      .locator('header button[aria-label*="ምናሌውን"]:visible, header button[aria-label*="navigation menu"]:visible')
+    const portalTab = page
+      .locator(
+        'nav[aria-label*="ሞባይል"] a[href="/portal/login"]:visible, nav[aria-label*="Mobile bottom"] a[href="/portal/login"]:visible',
+      )
       .first();
-    await highlightAndClick(page, menuBtn, { pauseBefore: 450, pauseAfter: 1000 });
-    const portalLoginLink = page.locator('aside a[href="/portal/login"]').first();
-    await highlightAndClick(page, portalLoginLink, { pauseBefore: 500, pauseAfter: 2200 });
+    await highlightAndClick(page, portalTab, { pauseBefore: 550, pauseAfter: 2500 });
   } else {
     await page.goto(`${BASE_URL}/portal/login`, { waitUntil: 'networkidle' });
     await setGuideBadge(page, '፬. የአባላት መግቢያ • Deacon Portal Preview');
-    await page.waitForTimeout(2300);
+    await page.waitForTimeout(2500);
   }
 
   const emailInput = page.locator('input[type="email"]:visible').first();
@@ -699,19 +846,24 @@ async function runWalkthrough(browser, mode) {
 
   await highlightAndType(page, emailInput, 'deacon.demo@mahbere.org');
   await highlightAndType(page, passwordInput, 'SaintStephen17!');
-  await highlightAndClick(page, submitBtn, { pauseBefore: 500, pauseAfter: 2200 });
+  await highlightAndClick(page, submitBtn, { pauseBefore: 550, pauseAfter: 2600 });
 
-  // 5. Telegram Link Section
-  await setGuideBadge(page, '፭. የቴሌግራም ቦት ማገናኛ • Telegram Link Section');
+  // Telegram Link Section
+  await setGuideBadge(
+    page,
+    isMobile
+      ? '፯. የቴሌግራም ማገናኛ • Telegram /link Flow'
+      : '፭. የቴሌግራም ቦት ማገናኛ • Telegram Link Section',
+  );
   const linkTelegramPromptBtn = page.locator('section a[href="/dashboard/telegram"]:visible').first();
   await linkTelegramPromptBtn.waitFor({ state: 'visible', timeout: 10000 });
-  await page.waitForTimeout(1500);
-  await highlightAndClick(page, linkTelegramPromptBtn, { pauseBefore: 550, pauseAfter: 2400 });
+  await page.waitForTimeout(1800);
+  await highlightAndClick(page, linkTelegramPromptBtn, { pauseBefore: 550, pauseAfter: 2600 });
 
   const generateCodeBtn = page
     .locator('section button:has-text("የማገናኛ ኮድ ፍጠር"):visible, section button:has-text("Generate Single-Use Code"):visible')
     .first();
-  await highlightAndClick(page, generateCodeBtn, { pauseBefore: 550, pauseAfter: 1200 });
+  await highlightAndClick(page, generateCodeBtn, { pauseBefore: 550, pauseAfter: 1400 });
 
   const tgHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   await smoothScrollTo(page, Math.max(0, tgHeight - viewport.height), 900);
