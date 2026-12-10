@@ -9,6 +9,7 @@ import {
   resolveBackendTargetUrl,
   type PagesProxyEnv,
 } from '../functions/api/[[path]].js';
+import { handleDailyLiturgicalRequest } from '../functions/api/public/daily-liturgical.js';
 
 const FRONTEND_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -432,5 +433,149 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  it('proxies populated daily-liturgical from BACKEND_API_URL and falls back to EOTCDevAPI monthly JSON when backend is offline or empty', async () => {
+    // 1. Populated backend response is returned directly
+    const populatedFetch = vi.fn<typeof fetch>(async (input) => {
+      expect(String(input)).toBe(
+        'https://mahbere-api.example.com/api/public/daily-liturgical?date=2019-04-01',
+      );
+      return new Response(
+        JSON.stringify({
+          dateInfo: { ethiopianYear: 2019, ethiopianMonth: 4, ethiopianDay: 1 },
+          isToday: false,
+          source: 'YEAR_OVERRIDE',
+          reading: {
+            id: 'override-1',
+            ethiopianMonth: 4,
+            ethiopianDay: 1,
+            ethiopianYear: 2019,
+            metasebiyaAmharic: 'Admin Override',
+            misbakGeEz: 'መዝ· ፻፬',
+            misbakAmharic: 'ምስባክ',
+            synaxariumTitle: 'ስንክሳር',
+            synaxariumSummary: 'Admin Synaxarium',
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+
+    const backendRes = await handleDailyLiturgicalRequest(
+      {
+        request: new Request(
+          'https://saint-stephen-mahbere.pages.dev/api/public/daily-liturgical?date=2019-04-01',
+        ),
+        env: { BACKEND_API_URL: 'https://mahbere-api.example.com' },
+        params: {},
+      },
+      populatedFetch,
+    );
+    expect(backendRes.status).toBe(200);
+    const backendJson = (await backendRes.json()) as any;
+    expect(backendJson.source).toBe('YEAR_OVERRIDE');
+    expect(backendJson.reading.misbakGeEz).toBe('መዝ· ፻፬');
+
+    // 2. Backend unreachable -> falls back directly to EOTCDevAPI Gitsawe + Sinksar JSON with CF cacheTtl 43200
+    const fallbackFetch = vi.fn<typeof fetch>(async (input, init: any) => {
+      const url = String(input);
+      if (url.startsWith('https://mahbere-api.example.com/')) {
+        throw new Error('Cold start timeout');
+      }
+      if (url.includes('/gitsawe/04-tahsas.json')) {
+        expect(init?.cf?.cacheTtl).toBe(43200);
+        return new Response(
+          JSON.stringify({
+            days: [
+              {
+                day_number: '፩',
+                commemoration: 'ኤልያስ ወናቡቴ ።',
+                services: {
+                  ዘቅዳሴ: {
+                    ምስባክ: {
+                      book: 'መዝ·',
+                      chapter_verse: '፻፬ ቍ· ፲፬ – ፲፭',
+                      verses: ['ወገሠጸ ነገሥተ በእንቲአሆሙ ።', 'ኢትግሥሡ መሲሐንየ ።'],
+                    },
+                    ወንጌል: {
+                      book: 'ሉቃስ',
+                      chapter_verse: 'ም· ፬ ቍ· ፳፭ – ፵፫',
+                      incipit: 'አማን እብለክሙ ብዙኃት ።',
+                    },
+                    ቅዳሴ: 'ዘእግዝእትነ ።',
+                  },
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/sinksar/4.json')) {
+        expect(init?.cf?.cacheTtl).toBe(43200);
+        return new Response(
+          JSON.stringify({
+            days: [
+              {
+                day: 1,
+                entries: [
+                  {
+                    title: 'ስንክሳር ዘወርኀ ታኅሣሥ — ነቢይ ኤልያስ',
+                    text: 'በዚችም በታኅሣሥ አንድ ቀን ነቢይ ኤልያስ የተገለጠበት ነው ።',
+                  },
+                ],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('', { status: 404 });
+    });
+
+    const edgeRes = await handleDailyLiturgicalRequest(
+      {
+        request: new Request(
+          'https://saint-stephen-mahbere.pages.dev/api/public/daily-liturgical?date=2019-04-01',
+        ),
+        env: { VITE_API_BASE_URL: 'https://mahbere-api.example.com' },
+        params: {},
+      },
+      fallbackFetch,
+    );
+    expect(edgeRes.status).toBe(200);
+    const edgeJson = (await edgeRes.json()) as any;
+    expect(edgeJson.source).toBe('EXTERNAL_API');
+    expect(edgeJson.ethiopianDateFormatted).toContain('ታኅሣሥ');
+    expect(edgeJson.commemoration).toContain('ኤልያስ');
+    expect(edgeJson.fastingLabelAm).toContain('ጾመ ነቢያት');
+    expect(edgeJson.misbakGeEz).toContain('መዝ· ፻፬ ቍ· ፲፬ – ፲፭');
+    expect(edgeJson.misbakAmharic).toContain('ሉቃስ');
+    expect(edgeJson.synaxariumTitle).toContain('ነቢይ ኤልያስ');
+    expect(edgeJson.synaxariumSummary).toContain('ነቢይ ኤልያስ የተገለጠበት ነው');
+    expect(edgeJson.reading.misbakGeEz).toBe(edgeJson.misbakGeEz);
+    expect(edgeJson.dateInfo.ethiopianMonth).toBe(4);
+    expect(edgeJson.dateInfo.ethiopianDay).toBe(1);
+
+    // 3. Rejects invalid dates and non-GET methods cleanly
+    const badDateRes = await handleDailyLiturgicalRequest({
+      request: new Request(
+        'https://saint-stephen-mahbere.pages.dev/api/public/daily-liturgical?date=invalid',
+      ),
+      env: {},
+      params: {},
+    });
+    expect(badDateRes.status).toBe(400);
+
+    const badMethodRes = await handleDailyLiturgicalRequest({
+      request: new Request(
+        'https://saint-stephen-mahbere.pages.dev/api/public/daily-liturgical',
+        { method: 'POST' },
+      ),
+      env: {},
+      params: {},
+    });
+    expect(badMethodRes.status).toBe(405);
   });
 });
