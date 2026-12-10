@@ -421,7 +421,7 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
     globalThis.fetch = mockFetch;
     try {
       const res = await rootProxy.onRequest(
-        makeContext('https://saint-stephen-mahbere.pages.dev/api/auth/refresh', {
+        makeContext('https://mahbere-estifanos.pages.dev/api/auth/refresh', {
           method: 'POST',
           headers: { Cookie: 'mahbere_refresh_token=live-cookie' },
         }),
@@ -466,7 +466,7 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
     const backendRes = await handleDailyLiturgicalRequest(
       {
         request: new Request(
-          'https://saint-stephen-mahbere.pages.dev/api/public/daily-liturgical?date=2019-04-01',
+          'https://mahbere-estifanos.pages.dev/api/public/daily-liturgical?date=2019-04-01',
         ),
         env: { BACKEND_API_URL: 'https://mahbere-api.example.com' },
         params: {},
@@ -538,7 +538,7 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
     const edgeRes = await handleDailyLiturgicalRequest(
       {
         request: new Request(
-          'https://saint-stephen-mahbere.pages.dev/api/public/daily-liturgical?date=2019-04-01',
+          'https://mahbere-estifanos.pages.dev/api/public/daily-liturgical?date=2019-04-01',
         ),
         env: { VITE_API_BASE_URL: 'https://mahbere-api.example.com' },
         params: {},
@@ -562,7 +562,7 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
     // 3. Rejects invalid dates and non-GET methods cleanly
     const badDateRes = await handleDailyLiturgicalRequest({
       request: new Request(
-        'https://saint-stephen-mahbere.pages.dev/api/public/daily-liturgical?date=invalid',
+        'https://mahbere-estifanos.pages.dev/api/public/daily-liturgical?date=invalid',
       ),
       env: {},
       params: {},
@@ -571,7 +571,7 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
 
     const badMethodRes = await handleDailyLiturgicalRequest({
       request: new Request(
-        'https://saint-stephen-mahbere.pages.dev/api/public/daily-liturgical',
+        'https://mahbere-estifanos.pages.dev/api/public/daily-liturgical',
         { method: 'POST' },
       ),
       env: {},
@@ -585,7 +585,7 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
 
     // Static / SPA request -> ASSETS.fetch
     const spaRes = await workerEntry.fetch(
-      new Request('https://saint-stephen-mahbere.workers.dev/about'),
+      new Request('https://mahbere-estifanos.pages.dev/about'),
       { ASSETS: { fetch: assetsFetch } },
     );
     expect(assetsFetch).toHaveBeenCalledTimes(1);
@@ -593,7 +593,7 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
 
     // /api/health without BACKEND_ORIGIN -> JSON 500 error (not SPA HTML)
     const apiRes = await workerEntry.fetch(
-      new Request('https://saint-stephen-mahbere.workers.dev/api/health'),
+      new Request('https://mahbere-estifanos.pages.dev/api/health'),
       { ASSETS: { fetch: assetsFetch } },
     );
     expect(apiRes.status).toBe(500);
@@ -602,7 +602,7 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
     // /api/public/daily-liturgical with invalid date -> 400 JSON from daily-liturgical handler
     const litRes = await workerEntry.fetch(
       new Request(
-        'https://saint-stephen-mahbere.workers.dev/api/public/daily-liturgical?date=bad',
+        'https://mahbere-estifanos.pages.dev/api/public/daily-liturgical?date=bad',
       ),
       { ASSETS: { fetch: assetsFetch } },
     );
