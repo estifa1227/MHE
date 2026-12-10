@@ -9,7 +9,7 @@ import {
   resolveClericalTitles,
 } from '@mahbere/shared';
 import type { z } from 'zod';
-import { Languages } from 'lucide-react';
+import { ArrowLeft, Globe } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { ThemeToggleButton } from '../../components/ThemeToggleButton';
 import { ApiClientError, authApi } from '../../lib/api';
@@ -74,7 +74,7 @@ export function RegisterPage() {
             onClick={toggleLang}
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-parchment-300 bg-white px-3 py-1 text-xs font-bold text-burgundy-900 hover:bg-parchment-100"
           >
-            <Languages className="h-3.5 w-3.5 text-sacredGold-600" />
+            <Globe className="w-4 h-4 text-sacredGold-600 shrink-0" />
             {lang === 'am' ? 'English' : 'አማርኛ'}
           </button>
         </div>
@@ -254,8 +254,9 @@ export function RegisterPage() {
         )}
 
         <div className="mt-6 flex items-center justify-between text-xs text-ink-700 border-t border-parchment-200 pt-4">
-          <Link to="/" className="hover:text-burgundy-800">
-            ← {t('Public Website', 'ዋና ድረ-ገጽ')}
+          <Link to="/" className="inline-flex items-center gap-1 hover:text-burgundy-800">
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>{t('Public Website', 'ዋና ድረ-ገጽ')}</span>
           </Link>
           <Link
             to="/portal/login"

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowRight,
   CheckCircle2,
   Clock,
-  Coins,
   Eye,
   Plus,
   Receipt,
   Upload,
+  Wallet,
   X,
   XCircle,
 } from 'lucide-react';
@@ -220,7 +221,7 @@ export function MyMewachoPage() {
       <div className="rounded-2xl bg-gradient-to-r from-burgundy-900 to-burgundy-950 p-5 text-parchment-50 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-sacredGold-400">
-            <Coins className="h-6 w-6" />
+            <Wallet className="w-5 h-5" />
           </div>
           <div>
             <h1 className="font-serif text-xl sm:text-3xl font-bold">
@@ -383,9 +384,10 @@ export function MyMewachoPage() {
                       onClick={() =>
                         openSubmitModal(item.ethiopianYear, item.ethiopianMonth)
                       }
-                      className="text-[11px] font-bold text-burgundy-800 hover:underline shrink-0"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-burgundy-800 hover:underline shrink-0"
                     >
-                      {t('Pay →', 'ክፈል →')}
+                      <span>{t('Pay', 'ክፈል')}</span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                     </button>
                   ) : (
                     <span className="text-[11px] font-semibold text-ink-700">

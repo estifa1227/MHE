@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarClock, CheckCircle2 } from 'lucide-react';
+import { CalendarCheck2, CheckCircle2 } from 'lucide-react';
 import {
   formatDeaconName,
   formatDomainStatusLabel,
@@ -28,7 +28,7 @@ export function MyZikrTeraPage() {
     <div className="space-y-5 sm:space-y-6">
       <div className="rounded-2xl bg-gradient-to-r from-burgundy-900 to-burgundy-950 p-5 text-parchment-50 shadow-md flex items-center gap-3">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-sacredGold-400">
-          <CalendarClock className="h-6 w-6" />
+          <CalendarCheck2 className="w-5 h-5" />
         </div>
         <div>
           <h1 className="font-serif text-xl sm:text-3xl font-bold">

@@ -133,6 +133,9 @@ export interface SiteIdentityConfig {
   contactLocationAm: string;
   contactEmail: string;
   contactPhone: string;
+  telegramUrl?: string;
+  facebookUrl?: string;
+  youtubeUrl?: string;
   footerTaglineEn: string;
   footerTaglineAm: string;
 }

@@ -8,6 +8,7 @@ import { PublicLayout } from './components/PublicLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ScrollToTop } from './components/ScrollToTop';
 
 import { HomePage } from './pages/public/HomePage';
 import { AboutPage } from './pages/public/AboutPage';
@@ -146,6 +147,7 @@ export function App() {
           <AuthProvider>
             <ErrorBoundary>
               <BrowserRouter>
+                <ScrollToTop />
                 <Suspense fallback={<RouteLoadingFallback />}>
               <Routes>
             {/* Public Website Routes */}

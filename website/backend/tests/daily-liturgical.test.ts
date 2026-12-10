@@ -6,6 +6,7 @@ const mockDailyFindMany = vi.fn();
 const mockDailyFindFirst = vi.fn();
 const mockDailyCreate = vi.fn();
 const mockDailyUpdate = vi.fn();
+const mockDailyUpsert = vi.fn();
 const mockAuditCreate = vi.fn();
 const mockZikrFindMany = vi.fn();
 
@@ -29,6 +30,7 @@ vi.mock('../src/lib/prisma.js', () => ({
       findMany: mockDailyFindMany,
       findFirst: mockDailyFindFirst,
       findUnique: vi.fn(),
+      upsert: mockDailyUpsert,
     },
     zikrTeraEvent: {
       findMany: mockZikrFindMany,
@@ -193,5 +195,164 @@ describe('Public & Admin Daily Ethiopian Orthodox Liturgical Calendar', () => {
         data: expect.objectContaining({ action: 'DAILY_LITURGICAL_SAVED' }),
       }),
     );
+  });
+
+  it('fetches external Misbak, Synaxarium, Commemoration, and Fasting when missing in DB, caches by Ethiopian date, and recovers gracefully when offline', async () => {
+    const { clearExternalLiturgicalCache } = await import(
+      '../src/services/externalLiturgical.service.js'
+    );
+    const { getPublicDailyLiturgicalReading } = await import(
+      '../src/services/dailyLiturgical.service.js'
+    );
+    clearExternalLiturgicalCache();
+
+    // Return empty DB records for Tahsas 1, 2019
+    mockDailyFindMany.mockResolvedValue([]);
+    mockDailyUpsert.mockResolvedValue({});
+
+    const mockFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.includes('/v1/date/2019-04-01')) {
+        return new Response(
+          JSON.stringify({
+            fasting: {
+              isFasting: true,
+              periods: [{ amharic: 'ጾመ ነቢያት', english: 'Fast of the Prophets' }],
+            },
+            feasts: [{ amharic: 'ልደተ ነቢይ ኤልያስ' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/v1/gitsawe/') || url.includes('/v1/sinksar/')) {
+        return new Response('', { status: 404 });
+      }
+      if (url.includes('gitsawe/04-tahsas.json')) {
+        return new Response(
+          JSON.stringify({
+            days: [
+              {
+                day_number: '፩',
+                commemoration: 'ኤልያስ ወናቡቴ ።',
+                services: {
+                  ዘቅዳሴ: {
+                    ምስባክ: {
+                      book: 'መዝ·',
+                      chapter_verse: '፻፬ ቍ· ፲፬ – ፲፭',
+                      verses: ['ወገሠጸ ነገሥተ በእንቲአሆሙ ።', 'ኢትግሥሡ መሲሐንየ ።'],
+                    },
+                    ወንጌል: {
+                      book: 'ሉቃስ',
+                      chapter_verse: 'ም· ፬ ቍ· ፳፭ – ፵፫',
+                      incipit: 'አማን እብለክሙ ብዙኃት ።',
+                    },
+                    ቅዳሴ: 'ዘእግዝእትነ ።',
+                  },
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('sinksar/4.json')) {
+        return new Response(
+          JSON.stringify({
+            days: [
+              {
+                day: 1,
+                entries: [
+                  {
+                    title: 'ስንክሳር ዘወርኀ ታኅሣሥ — ነቢይ ኤልያስ',
+                    text: 'በዚችም በታኅሣሥ አንድ ቀን በእስራኤል ፊት ነቢይ ኤልያስ የተገለጠበት ነው ።',
+                  },
+                ],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('', { status: 404 });
+    });
+
+    const first = await getPublicDailyLiturgicalReading({
+      year: 2019,
+      month: 4,
+      day: 1,
+      allowExternalInTest: true,
+      fetchFn: mockFetch,
+    });
+
+    expect(first.source).toBe('EXTERNAL_API');
+    expect(first.reading.metasebiyaAmharic).toContain('ልደታ ለማርያም');
+    expect(first.reading.metasebiyaAmharic).toContain('ኤልያስ');
+    expect(first.reading.fastingLabelAm).toContain('ጾመ ነቢያት');
+    expect(first.reading.fastingLabelEn.length).toBeGreaterThan(0);
+    expect(first.reading.misbakGeEz).toContain('መዝ· ፻፬ ቍ· ፲፬ – ፲፭');
+    expect(first.reading.misbakGeEz).toContain('ወገሠጸ ነገሥተ በእንቲአሆሙ ።');
+    expect(first.reading.misbakAmharic).toContain('ሉቃስ ም· ፬ ቍ· ፳፭ – ፵፫');
+    expect(first.reading.synaxariumTitle).toContain('ነቢይ ኤልያስ');
+    expect(first.reading.synaxariumSummary).toContain('ነቢይ ኤልያስ የተገለጠበት ነው');
+    expect(mockDailyUpsert).toHaveBeenCalledTimes(1);
+
+    const callsAfterFirst = mockFetch.mock.calls.length;
+    expect(callsAfterFirst).toBeGreaterThan(0);
+
+    // Second request for the same Ethiopian date hits in-memory cache with 0 extra fetch calls
+    const second = await getPublicDailyLiturgicalReading({
+      year: 2019,
+      month: 4,
+      day: 1,
+      allowExternalInTest: true,
+      fetchFn: mockFetch,
+    });
+    expect(mockFetch.mock.calls.length).toBe(callsAfterFirst);
+    expect(second.reading.misbakGeEz).toBe(first.reading.misbakGeEz);
+
+    // Partial admin override preserves manual misbak while filling missing synaxarium from external source
+    mockDailyFindMany.mockResolvedValueOnce([
+      {
+        id: 'manual-partial',
+        ethiopianMonth: 4,
+        ethiopianDay: 1,
+        ethiopianYear: 2019,
+        metasebiyaAmharic: 'የአስተዳዳሪ መታሰቢያ',
+        misbakGeEz: 'Custom Admin Misbak',
+        misbakAmharic: '',
+        synaxariumTitle: '',
+        synaxariumSummary: '',
+        updatedById: adminId,
+        updatedAt: new Date(),
+      },
+    ]);
+    const partialOverride = await getPublicDailyLiturgicalReading({
+      year: 2019,
+      month: 4,
+      day: 1,
+      allowExternalInTest: true,
+      fetchFn: mockFetch,
+    });
+    expect(partialOverride.source).toBe('YEAR_OVERRIDE');
+    expect(partialOverride.reading.metasebiyaAmharic).toBe('የአስተዳዳሪ መታሰቢያ');
+    expect(partialOverride.reading.misbakGeEz).toBe('Custom Admin Misbak');
+    expect(partialOverride.reading.synaxariumSummary).toContain('ነቢይ ኤልያስ');
+
+    // Offline / external failure degrades gracefully to kenat monthly fallback without throwing
+    clearExternalLiturgicalCache();
+    mockDailyFindMany.mockResolvedValueOnce([]);
+    const failingFetch = vi.fn<typeof fetch>(async () => {
+      throw new Error('Network unreachable');
+    });
+    const offline = await getPublicDailyLiturgicalReading({
+      year: 2019,
+      month: 4,
+      day: 2,
+      allowExternalInTest: true,
+      fetchFn: failingFetch,
+    });
+    expect(offline.source).toBe('DEFAULT_MONTHLY');
+    expect(offline.reading.metasebiyaAmharic.length).toBeGreaterThan(0);
+    expect(offline.reading.misbakGeEz).toBe('');
   });
 });

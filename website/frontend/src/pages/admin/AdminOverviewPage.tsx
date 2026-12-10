@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
   Award,
   BookOpen,
   CalendarCheck,
@@ -78,9 +79,10 @@ export function AdminOverviewPage() {
 
           <Link
             to="/admin/deacons"
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-sacredGold-500 px-4 py-2.5 text-xs font-bold text-burgundy-950 shadow-md hover:bg-sacredGold-400"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sacredGold-500 px-4 py-2.5 text-xs font-bold text-burgundy-950 shadow-md hover:bg-sacredGold-400"
           >
-            {t('Manage Deacons & Approvals →', 'ዲያቆናትን አጽድቅ / አስተዳድር →')}
+            <span>{t('Manage Deacons & Approvals', 'ዲያቆናትን አጽድቅ / አስተዳድር')}</span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
         </div>
       </div>

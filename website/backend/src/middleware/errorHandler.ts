@@ -13,9 +13,29 @@ export function notFoundHandler(req: Request, res: Response): void {
   });
 }
 
+const DB_UNREACHABLE_CODES = new Set(['P1001', 'P1002', 'P1008', 'P1017']);
+
+function isDatabaseConnectivityError(err: unknown): boolean {
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    return true;
+  }
+  if (
+    err instanceof Prisma.PrismaClientKnownRequestError &&
+    DB_UNREACHABLE_CODES.has(err.code)
+  ) {
+    return true;
+  }
+  if (err instanceof Error) {
+    return /can't reach database server|econnrefused|connection terminated|timeout expired/i.test(
+      err.message,
+    );
+  }
+  return false;
+}
+
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction,
 ): void {
@@ -65,19 +85,34 @@ export function errorHandler(
     }
   }
 
+  const errName = err instanceof Error ? err.name : 'UnknownError';
+  const errMessage = err instanceof Error ? err.message : String(err);
+  const errStack = err instanceof Error ? err.stack : undefined;
+  const dbOffline = isDatabaseConnectivityError(err);
+
   if (env.NODE_ENV !== 'test') {
-    console.error('Unhandled error:', err);
+    console.error(
+      `[API 500] ${req.method} ${req.originalUrl} — ${errName}: ${errMessage}`,
+    );
+    if (errStack) {
+      console.error(errStack);
+    }
   }
 
+  const code = dbOffline ? 'DATABASE_UNAVAILABLE' : 'INTERNAL_SERVER_ERROR';
+  const publicMessage = dbOffline
+    ? env.NODE_ENV === 'production'
+      ? 'Database service is temporarily unavailable. Please try again shortly.'
+      : `Database connection error: ${errMessage}`
+    : env.NODE_ENV === 'production'
+      ? 'An unexpected error occurred'
+      : errMessage || 'An unexpected error occurred';
+
   res.status(500).json({
+    message: publicMessage,
     error: {
-      code: 'INTERNAL_SERVER_ERROR',
-      message:
-        env.NODE_ENV === 'production'
-          ? 'An unexpected error occurred'
-          : err instanceof Error
-            ? err.message
-            : 'An unexpected error occurred',
+      code,
+      message: publicMessage,
     },
   });
 }

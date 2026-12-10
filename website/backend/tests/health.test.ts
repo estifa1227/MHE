@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
 // Provide valid test env vars before importing app
@@ -38,5 +38,46 @@ describe('Backend Core App', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
+  });
+
+  it('returns clear 500 JSON with top-level message and structured error on database offline and unexpected errors', async () => {
+    const { errorHandler } = await import('../src/middleware/errorHandler.js');
+
+    const createMockRes = () => {
+      const json = vi.fn();
+      const status = vi.fn(() => ({ json }));
+      return { res: { status, json } as any, status, json };
+    };
+
+    const req = { method: 'GET', originalUrl: '/api/public/overview' } as any;
+
+    const dbOffline = createMockRes();
+    errorHandler(
+      new Error("Can't reach database server at `localhost:5432`"),
+      req,
+      dbOffline.res,
+      vi.fn(),
+    );
+    expect(dbOffline.status).toHaveBeenCalledWith(500);
+    expect(dbOffline.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('Database connection error'),
+        error: expect.objectContaining({
+          code: 'DATABASE_UNAVAILABLE',
+          message: expect.stringContaining('Database connection error'),
+        }),
+      }),
+    );
+
+    const generic = createMockRes();
+    errorHandler(new Error('Boom'), req, generic.res, vi.fn());
+    expect(generic.status).toHaveBeenCalledWith(500);
+    expect(generic.json).toHaveBeenCalledWith({
+      message: 'Boom',
+      error: {
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'Boom',
+      },
+    });
   });
 });

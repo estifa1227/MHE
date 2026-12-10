@@ -34,6 +34,9 @@ export const DEFAULT_SITE_IDENTITY: SiteIdentityConfig = {
   contactLocationAm: 'አርባምንጭ፣ ኢትዮጵያ (ደ/መ/መድኃኔዓለም ካቴድራል)',
   contactEmail: '',
   contactPhone: '',
+  telegramUrl: '',
+  facebookUrl: '',
+  youtubeUrl: '',
   footerTaglineEn:
     'Upholding the spiritual legacy of Liqe Deacons Saint Stephen through liturgical service, deacon formation, and support for rural churches.',
   footerTaglineAm:

@@ -179,3 +179,6 @@ export function usePwaInstall() {
     promptInstall,
   };
 }
+
+export const usePWAInstall = usePwaInstall;
+export default usePwaInstall;
