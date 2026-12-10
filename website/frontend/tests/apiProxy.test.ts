@@ -609,4 +609,25 @@ describe('Cloudflare Pages Same-Origin /api/* Proxy Function', () => {
     expect(litRes.status).toBe(400);
     expect(assetsFetch).toHaveBeenCalledTimes(1);
   });
+
+  it('exposes root /functions Pages handlers and SPA _redirects cleanly for Cloudflare Pages builds from /', () => {
+    const repoRoot = path.resolve(FRONTEND_ROOT, '..', '..');
+    const rootCatchAll = fs.readFileSync(
+      path.join(repoRoot, 'functions', 'api', '[[path]].ts'),
+      'utf8',
+    );
+    expect(rootCatchAll).toContain('onRequest');
+
+    const rootLiturgical = fs.readFileSync(
+      path.join(repoRoot, 'functions', 'api', 'public', 'daily-liturgical.ts'),
+      'utf8',
+    );
+    expect(rootLiturgical).toContain('onRequest');
+
+    const redirects = fs.readFileSync(
+      path.join(FRONTEND_ROOT, 'public', '_redirects'),
+      'utf8',
+    );
+    expect(redirects.trim()).toBe('/* /index.html 200');
+  });
 });
