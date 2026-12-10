@@ -780,6 +780,9 @@ adminRouter.delete('/site-identity', async (req, res, next) => {
       contactLocationAm: '',
       contactEmail: '',
       contactPhone: '',
+      telegramUrl: '',
+      facebookUrl: '',
+      youtubeUrl: '',
       footerTaglineEn: '',
       footerTaglineAm: '',
     };

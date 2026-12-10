@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LoginSchema, MAHBERE_BRANDING } from '@mahbere/shared';
 import type { z } from 'zod';
-import { Languages } from 'lucide-react';
+import { ArrowLeft, Globe } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { ThemeToggleButton } from '../../components/ThemeToggleButton';
@@ -54,7 +54,7 @@ export function LoginPage() {
             onClick={toggleLang}
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-parchment-300 bg-white px-3 py-1 text-xs font-bold text-burgundy-900 hover:bg-parchment-100"
           >
-            <Languages className="h-3.5 w-3.5 text-sacredGold-600" />
+            <Globe className="w-4 h-4 text-sacredGold-600 shrink-0" />
             {lang === 'am' ? 'English' : 'አማርኛ'}
           </button>
         </div>
@@ -131,8 +131,9 @@ export function LoginPage() {
           <Link to="/portal/register" className="font-semibold text-burgundy-800 hover:underline">
             {t('Register as a Deacon', 'እንደ ዲያቆን ይመዝገቡ')}
           </Link>
-          <Link to="/" className="hover:underline">
-            ← {t('Public Website', 'ዋና ድረ-ገጽ')}
+          <Link to="/" className="inline-flex items-center gap-1 hover:underline">
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>{t('Public Website', 'ዋና ድረ-ገጽ')}</span>
           </Link>
         </div>
       </div>

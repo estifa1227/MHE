@@ -5,15 +5,13 @@ import {
   Bell,
   BookOpen,
   CalendarCheck,
-  CalendarClock,
+  CalendarCheck2,
   CheckCheck,
   ClipboardCheck,
-  Coins,
   Download,
   FileText,
   Globe,
   Home,
-  Languages,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -23,6 +21,7 @@ import {
   ScrollText,
   UserCheck,
   UserCog,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -165,11 +164,11 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           <span>{t('Yearly Committee Roles', 'የዓመቱ ኃላፊዎች')}</span>
         </NavLink>
         <NavLink to="/admin/zikr-tera" className={navItemClass} onClick={onNavigate}>
-          <CalendarClock className="h-4 w-4 shrink-0" />
+          <CalendarCheck2 className="w-4 h-4 shrink-0" />
           <span>{t('Zikr Tera & Assignments', 'ዝክረ ተራ እና ምደባ')}</span>
         </NavLink>
         <NavLink to="/admin/mewacho" className={navItemClass} onClick={onNavigate}>
-          <Coins className="h-4 w-4 shrink-0" />
+          <Wallet className="w-4 h-4 shrink-0" />
           <span>{t('Mewacho & Financial Reports', 'መዋጮ እና የፋይናንስ ሪፖርት')}</span>
         </NavLink>
         <NavLink to="/admin/library" className={navItemClass} onClick={onNavigate}>
@@ -227,7 +226,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
             className={navItemClass}
             onClick={onNavigate}
           >
-            <Coins className="h-4 w-4 shrink-0" />
+            <Wallet className="w-4 h-4 shrink-0" />
             <span>{t('Verify & Finance Reports', 'መዋጮ ማረጋገጫ እና ሪፖርት')}</span>
           </NavLink>
         </>
@@ -272,15 +271,15 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           <span>{t('Overview & Zikr Tera', 'ዋና ዳሽቦርድ')}</span>
         </NavLink>
         <NavLink to="/dashboard/zikr-tera" className={navItemClass} onClick={onNavigate}>
-          <CalendarClock className="h-4 w-4 shrink-0" />
+          <CalendarCheck2 className="w-4 h-4 shrink-0" />
           <span>{t('Zikr Tera Schedule', 'የዝክረ ተራ መርሐ ግብር')}</span>
         </NavLink>
         <NavLink to="/dashboard/library" className={navItemClass} onClick={onNavigate}>
-          <BookOpen className="h-4 w-4 shrink-0" />
+          <BookOpen className="w-4 h-4 shrink-0" />
           <span>{t('Metsahft & Zema', 'መጻሕፍት እና ዜማ')}</span>
         </NavLink>
         <NavLink to="/dashboard/mewacho" className={navItemClass} onClick={onNavigate}>
-          <Coins className="h-4 w-4 shrink-0" />
+          <Wallet className="w-4 h-4 shrink-0" />
           <span>{t('My Mewacho', 'የእኔ መዋጮ')}</span>
         </NavLink>
         <NavLink to="/dashboard/profile" className={navItemClass} onClick={onNavigate}>
@@ -382,7 +381,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
               aria-label={t('Switch to Amharic', 'ወደ እንግሊዝኛ ቀይር')}
               title={t('Switch Language', 'ቋንቋ ቀይር')}
             >
-              <Languages className="h-3.5 w-3.5 text-sacredGold-600 shrink-0" />
+              <Globe className="w-4 h-4 text-sacredGold-600 shrink-0" />
               <span>{lang === 'am' ? 'English' : 'አማርኛ'}</span>
             </button>
 
@@ -393,7 +392,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
                 className="relative inline-flex h-9 w-9 sm:min-h-[40px] sm:min-w-[40px] items-center justify-center rounded-xl border border-parchment-300 bg-white p-1.5 sm:p-2 text-burgundy-900 hover:bg-parchment-200"
                 aria-label={t('In-app notifications', 'ማሳወቂያዎች')}
               >
-                <Bell className="h-4 w-4" />
+                <Bell className="w-[18px] h-[18px]" strokeWidth={1.75} />
                 {unreadCount > 0 && (
                   <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-burgundy-800 px-1 text-[10px] font-bold text-white shadow">
                     {unreadCount}
@@ -413,7 +412,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
                         onClick={() => void handleMarkAllRead()}
                         className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-olive-800 hover:underline whitespace-nowrap"
                       >
-                        <CheckCheck className="h-3.5 w-3.5 shrink-0" />
+                        <CheckCheck className="w-4 h-4 shrink-0" />
                         {t('Mark all read', 'ሁሉንም አንብቤያለሁ')}
                       </button>
                     )}
@@ -610,7 +609,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
                 onClick={toggleLang}
                 className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-parchment-300 bg-white px-3 py-2 text-xs font-bold text-burgundy-900"
               >
-                <Languages className="h-4 w-4 text-sacredGold-600" />
+                <Globe className="w-4 h-4 text-sacredGold-600" />
                 {lang === 'am' ? 'English' : 'አማርኛ'}
               </button>
               <button
@@ -618,7 +617,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
                 onClick={() => void handleLogout()}
                 className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-burgundy-800 px-4 py-2 text-xs font-semibold text-parchment-50"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="w-[18px] h-[18px]" strokeWidth={1.75} />
                 {t('Sign Out', 'ውጣ')}
               </button>
             </div>
@@ -655,39 +654,71 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           {isAdmin ? (
             <>
               <NavLink to="/admin" end className={bottomNavItemClass}>
-                <Shield className="h-5 w-5" />
-                <span className="truncate">{t('Admin', 'አስተዳደር')}</span>
+                {({ isActive }) => (
+                  <>
+                    <Shield className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.25 : 1.75} />
+                    <span className="truncate">{t('Admin', 'አስተዳደር')}</span>
+                  </>
+                )}
               </NavLink>
               <NavLink to="/admin/deacons" className={bottomNavItemClass}>
-                <UserCheck className="h-5 w-5" />
-                <span className="truncate">{t('Deacons', 'ዲያቆናት')}</span>
+                {({ isActive }) => (
+                  <>
+                    <UserCheck className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.25 : 1.75} />
+                    <span className="truncate">{t('Deacons', 'ዲያቆናት')}</span>
+                  </>
+                )}
               </NavLink>
               <NavLink to="/admin/zikr-tera" className={bottomNavItemClass}>
-                <CalendarClock className="h-5 w-5" />
-                <span className="truncate">{t('Zikr Tera', 'ዝክረ ተራ')}</span>
+                {({ isActive }) => (
+                  <>
+                    <CalendarCheck2 className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.25 : 1.75} />
+                    <span className="truncate">{t('Zikr Tera', 'ዝክረ ተራ')}</span>
+                  </>
+                )}
               </NavLink>
               <NavLink to="/admin/mewacho" className={bottomNavItemClass}>
-                <Coins className="h-5 w-5" />
-                <span className="truncate">{t('Finance', 'መዋጮ')}</span>
+                {({ isActive }) => (
+                  <>
+                    <Wallet className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.25 : 1.75} />
+                    <span className="truncate">{t('Finance', 'መዋጮ')}</span>
+                  </>
+                )}
               </NavLink>
             </>
           ) : (
             <>
               <NavLink to="/dashboard" end className={bottomNavItemClass}>
-                <LayoutDashboard className="h-5 w-5" />
-                <span className="truncate">{t('Home', 'ዋና')}</span>
+                {({ isActive }) => (
+                  <>
+                    <LayoutDashboard className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.25 : 1.75} />
+                    <span className="truncate">{t('Home', 'ዋና')}</span>
+                  </>
+                )}
               </NavLink>
               <NavLink to="/dashboard/zikr-tera" className={bottomNavItemClass}>
-                <CalendarClock className="h-5 w-5" />
-                <span className="truncate">{t('Zikr Tera', 'ዝክረ ተራ')}</span>
+                {({ isActive }) => (
+                  <>
+                    <CalendarCheck2 className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.25 : 1.75} />
+                    <span className="truncate">{t('Zikr Tera', 'ዝክረ ተራ')}</span>
+                  </>
+                )}
               </NavLink>
               <NavLink to="/dashboard/library" className={bottomNavItemClass}>
-                <BookOpen className="h-5 w-5" />
-                <span className="truncate">{t('Library', 'መጻሕፍት')}</span>
+                {({ isActive }) => (
+                  <>
+                    <BookOpen className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.25 : 1.75} />
+                    <span className="truncate">{t('Library', 'መጻሕፍት')}</span>
+                  </>
+                )}
               </NavLink>
               <NavLink to="/dashboard/mewacho" className={bottomNavItemClass}>
-                <Coins className="h-5 w-5" />
-                <span className="truncate">{t('Mewacho', 'መዋጮ')}</span>
+                {({ isActive }) => (
+                  <>
+                    <Wallet className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.25 : 1.75} />
+                    <span className="truncate">{t('Mewacho', 'መዋጮ')}</span>
+                  </>
+                )}
               </NavLink>
             </>
           )}
@@ -696,7 +727,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
             onClick={() => setDrawerOpen(true)}
             className="flex flex-col items-center justify-center gap-0.5 flex-1 min-h-[56px] px-1 py-1.5 text-[10px] font-semibold text-ink-700 hover:text-burgundy-800"
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="w-[18px] h-[18px]" strokeWidth={drawerOpen ? 2.25 : 1.75} />
             <span className="truncate">{t('More', 'ተጨማሪ')}</span>
           </button>
         </div>

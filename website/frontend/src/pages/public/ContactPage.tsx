@@ -1,60 +1,73 @@
-import { Mail, MapPin, MessageSquare, Phone } from 'lucide-react';
+import { Mail, MessageSquare, Phone } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useSiteIdentity } from '../../context/SiteIdentityContext';
+import {
+  ContactSocialSection,
+  toSafeMailtoHref,
+  toSafeTelHref,
+} from '../../components/ContactSocialSection';
 
 export function ContactPage() {
   const { t } = useLanguage();
   const { siteIdentity } = useSiteIdentity();
 
-  const location = t(
-    siteIdentity.contactLocationEn,
-    siteIdentity.contactLocationAm,
-  );
   const siteName = t(siteIdentity.siteNameEn, siteIdentity.siteNameAm);
+  const emailHref = toSafeMailtoHref(siteIdentity.contactEmail);
+  const phoneHref = toSafeTelHref(siteIdentity.contactPhone);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-      <p className="text-xs font-bold uppercase tracking-widest text-sacredGold-600">
-        {t('Connect With Us', 'ከማኅበሩ ጋር ይገናኙ')}
-      </p>
-      <h1 className="mt-2 font-serif text-4xl font-bold text-burgundy-900">
-        {siteName
-          ? t(`Contact ${siteName}`, `${siteName}ን ያግኙ`)
-          : t('Contact Us', 'ያግኙን')}
-      </h1>
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:py-12 sm:px-6 lg:px-8 space-y-8">
+      <div>
+        <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-sacredGold-600">
+          <Mail className="w-4 h-4 shrink-0" />
+          <span>{t('Connect With Us', 'ያግኙን እና ማኅበራዊ ገጾቻችን')}</span>
+        </p>
+        <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-bold text-burgundy-900">
+          {siteName
+            ? t(`Contact ${siteName}`, `${siteName}ን ያግኙ`)
+            : t('Contact & Social Media', 'ያግኙን እና ማኅበራዊ ገጾቻችን')}
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm text-ink-700 leading-relaxed">
+          {t(
+            'Reach the Mahbere directly via Telegram, phone, email, social media channels, or visit our Cathedral parish in Arba Minch.',
+            'በቴሌግራም፣ በስልክ፣ በኢሜይል፣ በማኅበራዊ ገጾቻችን ወይም በአርባምንጭ ደ/መ/መድኃኔዓለም ካቴድራል በመገኘት ማኅበሩን ማግኘት ይችላሉ።',
+          )}
+        </p>
+      </div>
 
-      <div className="mt-8 grid gap-6 md:grid-cols-3">
-        <div className="rounded-2xl border border-parchment-300 bg-parchment-50 p-6 shadow-sm">
-          <MapPin className="h-6 w-6 text-burgundy-800" />
-          <h2 className="mt-3 font-serif text-xl font-bold text-burgundy-900">
-            {t('Location', 'አድራሻ')}
-          </h2>
-          <p className="mt-2 text-sm text-ink-700">
-            {location ||
-              t(
-                'Ethiopian Orthodox Tewahedo Parish Fellowship',
-                'የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ ቤተ ክርስቲያን ማኅበር',
-              )}
-          </p>
-        </div>
+      {/* Direct Contact & Social Media Cards */}
+      <ContactSocialSection variant="full" />
 
-        <div className="rounded-2xl border border-parchment-300 bg-parchment-50 p-6 shadow-sm">
-          <Mail className="h-6 w-6 text-burgundy-800" />
+      {/* Email & Deacon Fellowship Details */}
+      <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
+        <div className="rounded-2xl border border-[#E6DFD3] bg-white p-5 sm:p-6 shadow-sm dark:bg-[#1C1917] dark:border-[#2E2925]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B1D24]/10 text-[#6B1D24] dark:bg-[#D4A017]/15 dark:text-[#F3C64F]">
+            <Mail className="w-5 h-5" />
+          </div>
           <h2 className="mt-3 font-serif text-xl font-bold text-burgundy-900">
             {t('Inquiries & Support', 'ጥያቄዎች እና ድጋፍ')}
           </h2>
-          {siteIdentity.contactEmail && (
-            <p className="mt-2 text-sm font-semibold text-burgundy-900">
-              {siteIdentity.contactEmail}
-            </p>
+          {emailHref && (
+            <a
+              href={emailHref}
+              className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-[#6B1D24] dark:text-[#F3C64F] hover:underline break-all"
+            >
+              <Mail className="w-4 h-4 shrink-0" />
+              <span>{siteIdentity.contactEmail}</span>
+            </a>
           )}
-          {siteIdentity.contactPhone && (
-            <p className="mt-1 text-sm text-ink-800 inline-flex items-center gap-1.5">
-              <Phone className="h-3.5 w-3.5" />
-              <span>{siteIdentity.contactPhone}</span>
-            </p>
+          {phoneHref && (
+            <div>
+              <a
+                href={phoneHref}
+                className="mt-1.5 inline-flex items-center gap-1.5 text-sm text-ink-800 dark:text-[#E5DED5] hover:underline"
+              >
+                <Phone className="w-4 h-4 shrink-0" />
+                <span>{siteIdentity.contactPhone}</span>
+              </a>
+            </div>
           )}
-          <p className="mt-2 text-sm text-ink-700">
+          <p className="mt-2 text-sm text-ink-700 leading-relaxed">
             {t(
               'For rural church support partnerships or spiritual inquiries, please reach out to our Mahbere office.',
               'የገጠር አብያተ ክርስቲያናትን ለመደገፍ ወይም መንፈሳዊ ጥያቄዎችን ለማቅረብ የማኅበሩን ጽሕፈት ቤት ያነጋግሩ።',
@@ -62,12 +75,14 @@ export function ContactPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-parchment-300 bg-parchment-50 p-6 shadow-sm">
-          <MessageSquare className="h-6 w-6 text-burgundy-800" />
+        <div className="rounded-2xl border border-[#E6DFD3] bg-white p-5 sm:p-6 shadow-sm dark:bg-[#1C1917] dark:border-[#2E2925]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B1D24]/10 text-[#6B1D24] dark:bg-[#D4A017]/15 dark:text-[#F3C64F]">
+            <MessageSquare className="w-5 h-5" />
+          </div>
           <h2 className="mt-3 font-serif text-xl font-bold text-burgundy-900">
             {t('Deacon Fellowship', 'የዲያቆናት ኅብረት')}
           </h2>
-          <p className="mt-2 text-sm text-ink-700">
+          <p className="mt-2 text-sm text-ink-700 leading-relaxed">
             {t(
               'Young deacons interested in training or community service can connect through parish leadership.',
               'በዲያቆናት ሥልጠናና በቤተ ክርስቲያን አገልግሎት መሳተፍ የሚፈልጉ ወጣት ዲያቆናት በአጥቢያ አመራር በኩል መመዝገብ ይችላሉ።',

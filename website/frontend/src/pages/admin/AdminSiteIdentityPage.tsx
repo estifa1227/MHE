@@ -13,6 +13,8 @@ const FIELD_LABELS: Array<{
   labelEn: string;
   labelAm: string;
   multiline?: boolean;
+  inputType?: 'text' | 'email' | 'tel' | 'url';
+  placeholder?: string;
 }> = [
   { key: 'siteNameEn', labelEn: 'Website Name (English — Header & Footer)', labelAm: 'የድረ-ገጹ ስም (በእንግሊዝኛ — ራስጌ እና ግርጌ)' },
   { key: 'siteNameAm', labelEn: 'Website Name (Amharic — Header & Footer)', labelAm: 'የድረ-ገጹ ስም (በአማርኛ — ራስጌ እና ግርጌ)' },
@@ -30,8 +32,11 @@ const FIELD_LABELS: Array<{
   { key: 'emblemQuoteAm', labelEn: 'Home Emblem Quote (Amharic)', labelAm: 'የአርማ ካርድ ጥቅስ (በአማርኛ)', multiline: true },
   { key: 'contactLocationEn', labelEn: 'Contact Location (English)', labelAm: 'አድራሻ (በእንግሊዝኛ)' },
   { key: 'contactLocationAm', labelEn: 'Contact Location (Amharic)', labelAm: 'አድራሻ (በአማርኛ)' },
-  { key: 'contactEmail', labelEn: 'Public Contact Email', labelAm: 'የሕዝብ መገኛ ኢሜይል' },
-  { key: 'contactPhone', labelEn: 'Public Contact Phone', labelAm: 'የሕዝብ መገኛ ስልክ ቁጥር' },
+  { key: 'contactEmail', labelEn: 'Public Contact Email', labelAm: 'የሕዝብ መገኛ ኢሜይል', inputType: 'email', placeholder: 'info@example.org' },
+  { key: 'contactPhone', labelEn: 'Public Contact Phone', labelAm: 'የሕዝብ መገኛ ስልክ ቁጥር', inputType: 'tel', placeholder: '+251 9...' },
+  { key: 'telegramUrl', labelEn: 'Telegram Channel / Group URL', labelAm: 'የቴሌግራም ቻናል / ግሩፕ ሊንክ', inputType: 'url', placeholder: 'https://t.me/your_channel' },
+  { key: 'facebookUrl', labelEn: 'Facebook Page URL', labelAm: 'የፌስቡክ ገጽ ሊንክ', inputType: 'url', placeholder: 'https://facebook.com/your_page' },
+  { key: 'youtubeUrl', labelEn: 'YouTube Channel URL', labelAm: 'የዩቲዩብ ቻናል ሊንክ', inputType: 'url', placeholder: 'https://youtube.com/@your_channel' },
   { key: 'footerTaglineEn', labelEn: 'Footer Tagline (English)', labelAm: 'የግርጌ መልእክት (በእንግሊዝኛ)', multiline: true },
   { key: 'footerTaglineAm', labelEn: 'Footer Tagline (Amharic)', labelAm: 'የግርጌ መልእክት (በአማርኛ)', multiline: true },
 ];
@@ -190,7 +195,7 @@ export function AdminSiteIdentityPage() {
               {field.multiline ? (
                 <textarea
                   rows={2}
-                  value={form[field.key]}
+                  value={form[field.key] ?? ''}
                   onChange={(e) =>
                     setForm({ ...form, [field.key]: e.target.value })
                   }
@@ -198,8 +203,9 @@ export function AdminSiteIdentityPage() {
                 />
               ) : (
                 <input
-                  type="text"
-                  value={form[field.key]}
+                  type={field.inputType ?? 'text'}
+                  placeholder={field.placeholder}
+                  value={form[field.key] ?? ''}
                   onChange={(e) =>
                     setForm({ ...form, [field.key]: e.target.value })
                   }

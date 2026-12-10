@@ -20,6 +20,7 @@
   body {
     overflow-x: clip;
     max-width: 100%;
+    overscroll-behavior-y: contain;
   }
 
   .dark body {
@@ -176,5 +177,13 @@
       #c5962b 42px,
       #c5962b 48px
     );
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }

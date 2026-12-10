@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
   Bell,
   BookOpen,
-  CalendarClock,
+  CalendarCheck2,
   CheckCircle2,
-  Coins,
   Send,
   Shield,
   Users,
+  Wallet,
 } from 'lucide-react';
 import {
   formatDeaconName,
@@ -86,8 +87,9 @@ export function DeaconOverviewPage() {
             to="/admin"
             className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sacredGold-500 px-4 py-2 text-xs font-bold text-burgundy-950 hover:bg-sacredGold-400"
           >
-            <Shield className="h-4 w-4" />
-            {t('Open Admin Overview →', 'ወደ አስተዳዳሪ ዳሽቦርድ →')}
+            <Shield className="w-4 h-4 shrink-0" />
+            <span>{t('Open Admin Overview', 'ወደ አስተዳዳሪ ዳሽቦርድ')}</span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
         </div>
       )}
@@ -125,21 +127,21 @@ export function DeaconOverviewPage() {
               to="/dashboard/zikr-tera"
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 px-3.5 py-2 text-xs font-semibold text-parchment-50 backdrop-blur-sm border border-white/15"
             >
-              <CalendarClock className="h-3.5 w-3.5 text-sacredGold-300" />
+              <CalendarCheck2 className="w-4 h-4 text-sacredGold-300 shrink-0" />
               {t('Zikr Tera', 'ዝክረ ተራ')}
             </Link>
             <Link
               to="/dashboard/library"
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 px-3.5 py-2 text-xs font-semibold text-parchment-50 backdrop-blur-sm border border-white/15"
             >
-              <BookOpen className="h-3.5 w-3.5 text-sacredGold-300" />
+              <BookOpen className="w-4 h-4 text-sacredGold-300 shrink-0" />
               {t('Library', 'መጻሕፍት')}
             </Link>
             <Link
               to="/dashboard/mewacho"
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-sacredGold-500 hover:bg-sacredGold-400 px-3.5 py-2 text-xs font-bold text-burgundy-950 shadow-sm"
             >
-              <Coins className="h-3.5 w-3.5" />
+              <Wallet className="w-4 h-4 shrink-0" />
               {t('Pay Mewacho', 'መዋጮ ክፈል')}
             </Link>
           </div>
@@ -232,16 +234,17 @@ export function DeaconOverviewPage() {
       <div className="rounded-2xl border border-parchment-300 bg-white p-4 sm:p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-burgundy-900">
-            <CalendarClock className="h-5 w-5 text-sacredGold-600 shrink-0" />
+            <CalendarCheck2 className="w-5 h-5 text-sacredGold-600 shrink-0" />
             <h2 className="font-serif text-xl sm:text-2xl font-bold">
               {t('Upcoming Monthly Zikr Tera', 'መጪው ወርሃዊ ዝክረ ተራ')}
             </h2>
           </div>
           <Link
             to="/dashboard/zikr-tera"
-            className="text-xs font-semibold text-burgundy-800 hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-burgundy-800 hover:underline shrink-0"
           >
-            {t('Full Schedule →', 'ሙሉ መርሐ ግብር →')}
+            <span>{t('Full Schedule', 'ሙሉ መርሐ ግብር')}</span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
         </div>
 
@@ -386,16 +389,17 @@ export function DeaconOverviewPage() {
       <div className="rounded-2xl border border-parchment-300 bg-white p-4 sm:p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-burgundy-900">
-            <Coins className="h-5 w-5 text-sacredGold-600 shrink-0" />
+            <Wallet className="w-5 h-5 text-sacredGold-600 shrink-0" />
             <h2 className="font-serif text-xl sm:text-2xl font-bold">
               {t('My Mewacho Summary', 'የእኔ የመዋጮ ማጠቃለያ')}
             </h2>
           </div>
           <Link
             to="/dashboard/mewacho"
-            className="text-xs font-semibold text-burgundy-800 hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-burgundy-800 hover:underline shrink-0"
           >
-            {t('Manage Mewacho →', 'መዋጮ ክፈል / ዝርዝር →')}
+            <span>{t('Manage Mewacho', 'መዋጮ ክፈል / ዝርዝር')}</span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
         </div>
 

@@ -304,6 +304,8 @@ export interface DailyLiturgicalReadingDto {
   ethiopianYear: number | null;
   metasebiyaAmharic: string;
   metasebiyaEnglish?: string;
+  fastingLabelAm?: string;
+  fastingLabelEn?: string;
   misbakGeEz: string;
   misbakAmharic: string;
   synaxariumTitle: string;
@@ -314,7 +316,7 @@ export interface DailyLiturgicalReadingDto {
 export interface DailyLiturgicalResponse {
   dateInfo: EthiopianCalendarDayInfo;
   isToday: boolean;
-  source: 'YEAR_OVERRIDE' | 'RECURRING' | 'DEFAULT_MONTHLY';
+  source: 'YEAR_OVERRIDE' | 'RECURRING' | 'EXTERNAL_API' | 'DEFAULT_MONTHLY';
   reading: DailyLiturgicalReadingDto;
 }
 

@@ -232,6 +232,16 @@ export const YearlyCommitteeQuerySchema = z.object({
   status: YearlyCommitteeStatusSchema.optional(),
 });
 
+const optionalHttpUrlSchema = z
+  .string()
+  .trim()
+  .max(300)
+  .default('')
+  .refine(
+    (val) => val === '' || /^https?:\/\/.+/i.test(val),
+    'Must be empty or a valid http(s):// URL',
+  );
+
 export const SiteIdentitySchema = z.object({
   siteNameEn: z.string().trim().max(160).default(''),
   siteNameAm: z.string().trim().max(160).default(''),
@@ -251,6 +261,9 @@ export const SiteIdentitySchema = z.object({
   contactLocationAm: z.string().trim().max(240).default(''),
   contactEmail: z.string().trim().max(160).default(''),
   contactPhone: z.string().trim().max(60).default(''),
+  telegramUrl: optionalHttpUrlSchema,
+  facebookUrl: optionalHttpUrlSchema,
+  youtubeUrl: optionalHttpUrlSchema,
   footerTaglineEn: z.string().trim().max(400).default(''),
   footerTaglineAm: z.string().trim().max(400).default(''),
 });

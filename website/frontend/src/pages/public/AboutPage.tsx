@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Church } from 'lucide-react';
 import { MAHBERE_BRANDING } from '@mahbere/shared';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { publicApi, type PublicContentItem } from '../../lib/api';
@@ -16,8 +17,9 @@ export function AboutPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-      <p className="text-xs font-bold uppercase tracking-widest text-sacredGold-600">
-        {t('Our Heritage & Identity', 'ታሪካችን እና ማንነታችን')}
+      <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-sacredGold-600">
+        <Church className="w-4 h-4 shrink-0" />
+        <span>{t('Our Heritage & Identity', 'ታሪካችን እና ማንነታችን')}</span>
       </p>
       <h1 className="mt-2 font-serif text-4xl font-bold text-burgundy-900">
         {t(`About ${MAHBERE_BRANDING.shortNameEn}`, `ስለ ${MAHBERE_BRANDING.fullNameAm}`)}

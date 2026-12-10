@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Calendar } from 'lucide-react';
+import { BookOpen, CalendarDays, Star } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { EthiopianCalendarGrid } from '../../components/EthiopianCalendarGrid';
 import { EthiopianDatePicker } from '../../components/EthiopianDatePicker';
-import { getCurrentEthiopianDateInAddisAbaba } from '../../utils/ethiopianCalendar';
+import { getCurrentEthiopianDateInAddisAbaba, getOrthodoxFastingForDate } from '../../utils/ethiopianCalendar';
 import { publicApi, type DailyLiturgicalResponse } from '../../lib/api';
 
 export function DailyCalendarPage() {
@@ -107,14 +107,35 @@ export function DailyCalendarPage() {
           >
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-burgundy-800 px-3 py-1 text-xs font-semibold text-sacredGold-400">
-                <Calendar className="h-3.5 w-3.5" />
+                <CalendarDays className="w-4 h-4 shrink-0" />
                 {data.isToday ? t('Today (Addis Ababa)', 'የዛሬ ቀን') : t('Selected Day', 'የተመረጠ ቀን')}
               </span>
               {data.dateInfo?.isPatronSaintDay && (
-                <span className="rounded-full bg-sacredGold-500 px-3 py-1 text-xs font-bold text-burgundy-950">
-                  ★ {t('17th — Saint Stephen Patron Feast', '፲፯ — የሊቀ ዲያቆናት ቅዱስ እስጢፋኖስ መታሰቢያ')}
+                <span className="inline-flex items-center gap-1 rounded-full bg-sacredGold-500 px-3 py-1 text-xs font-bold text-burgundy-950">
+                  <Star className="w-3.5 h-3.5 shrink-0 fill-current" />
+                  {t('17th — Saint Stephen Patron Feast', '፲፯ — የሊቀ ዲያቆናት ቅዱስ እስጢፋኖስ መታሰቢያ')}
                 </span>
               )}
+              {(() => {
+                const fast = getOrthodoxFastingForDate(
+                  data.dateInfo.ethiopianYear,
+                  data.dateInfo.ethiopianMonth,
+                  data.dateInfo.ethiopianDay,
+                );
+                const fastLabel = fast
+                  ? lang === 'am'
+                    ? fast.labelAm
+                    : fast.labelEn
+                  : lang === 'am'
+                    ? data.reading.fastingLabelAm
+                    : data.reading.fastingLabelEn || data.reading.fastingLabelAm;
+                if (!fastLabel) return null;
+                return (
+                  <span className="inline-flex items-center rounded-full border border-olive-700/35 bg-olive-800/10 px-3 py-1 text-xs font-semibold text-olive-800 dark:text-[#A3E635]">
+                    {fastLabel}
+                  </span>
+                );
+              })()}
             </div>
 
             <h2 className="mt-3 font-serif text-3xl font-bold text-burgundy-900">
@@ -123,11 +144,11 @@ export function DailyCalendarPage() {
                 : `${data.dateInfo.weekdayNameEn}, ${data.dateInfo.formattedEn}`}
             </h2>
 
-            <div className="mt-6 rounded-xl border border-parchment-300 bg-white p-5">
+            <div className="mt-6 rounded-xl border border-parchment-300 bg-white dark:bg-[#14110F] dark:border-[#2E2925] p-5">
               <p className="text-xs font-bold uppercase tracking-wider text-sacredGold-600">
                 {t('Daily Commemoration', 'የቀኑ መታሰቢያ')}
               </p>
-              <p className="mt-2 font-serif text-2xl font-bold text-burgundy-900">
+              <p className="mt-2 font-serif text-2xl font-bold text-burgundy-900 dark:text-[#F5F0E8]">
                 {lang === 'am'
                   ? data.reading.metasebiyaAmharic
                   : data.reading.metasebiyaEnglish || data.reading.metasebiyaAmharic}
@@ -136,46 +157,54 @@ export function DailyCalendarPage() {
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
-            <article className="rounded-2xl border border-parchment-300 bg-parchment-50 p-6 shadow-sm">
-              <h3 className="font-serif text-2xl font-bold text-burgundy-900">
+            <article className="rounded-2xl border border-parchment-300 bg-parchment-50 dark:bg-[#1C1917] dark:border-[#2E2925] p-6 shadow-sm">
+              <h3 className="font-serif text-2xl font-bold text-burgundy-900 dark:text-[#F5F0E8]">
                 {t('Daily Misbak', 'የቀኑ ምስባክ')}
               </h3>
-              {data.reading.misbakGeEz ? (
+              {data.reading.misbakGeEz || data.reading.misbakAmharic ? (
                 <div className="mt-4 space-y-3">
-                  <p className="text-base font-semibold text-burgundy-900 whitespace-pre-line leading-relaxed">
-                    {data.reading.misbakGeEz}
-                  </p>
+                  {data.reading.misbakGeEz && (
+                    <p className="text-base font-semibold text-burgundy-900 dark:text-[#F5F0E8] whitespace-pre-line leading-relaxed">
+                      {data.reading.misbakGeEz}
+                    </p>
+                  )}
                   {data.reading.misbakAmharic && (
-                    <p className="text-sm text-ink-800 border-t border-parchment-200 pt-3 leading-relaxed">
+                    <p
+                      className={`text-sm text-ink-800 dark:text-[#D6CEC2] leading-relaxed whitespace-pre-line ${
+                        data.reading.misbakGeEz
+                          ? 'border-t border-parchment-200 dark:border-[#2E2925] pt-3'
+                          : ''
+                      }`}
+                    >
                       {data.reading.misbakAmharic}
                     </p>
                   )}
                 </div>
               ) : (
-                <p className="mt-3 text-sm text-ink-700">
+                <p className="mt-3 text-sm text-ink-700 dark:text-[#B8AFA6]">
                   {t(
-                    'No Misbak Psalm lines recorded for this date yet.',
-                    'ለዚህ ቀን የምስባክ መዝሙር ገና አልተመዘገበም።',
+                    'Misbak Psalm lines for this date are currently unavailable.',
+                    'ለዚህ ቀን የምስባክ መዝሙር ለጊዜው አልተገኘም።',
                   )}
                 </p>
               )}
             </article>
 
-            <article className="rounded-2xl border border-parchment-300 bg-parchment-50 p-6 shadow-sm">
-              <h3 className="font-serif text-2xl font-bold text-burgundy-900 flex items-center gap-2">
+            <article className="rounded-2xl border border-parchment-300 bg-parchment-50 dark:bg-[#1C1917] dark:border-[#2E2925] p-6 shadow-sm">
+              <h3 className="font-serif text-2xl font-bold text-burgundy-900 dark:text-[#F5F0E8] flex items-center gap-2">
                 <BookOpen className="h-5 w-5 text-sacredGold-600" />
                 <span>{t('Synaxarium', 'የዕለቱ ስንክሳር')}</span>
               </h3>
               {data.reading.synaxariumTitle && (
-                <p className="mt-3 font-semibold text-burgundy-900">
+                <p className="mt-3 font-semibold text-burgundy-900 dark:text-[#F5F0E8]">
                   {data.reading.synaxariumTitle}
                 </p>
               )}
-              <p className="mt-2 text-sm text-ink-800 leading-relaxed whitespace-pre-line">
+              <p className="mt-2 text-sm text-ink-800 dark:text-[#D6CEC2] leading-relaxed whitespace-pre-line">
                 {data.reading.synaxariumSummary ||
                   t(
-                    'No Synaxarium summary has been entered for this date yet.',
-                    'ለዚህ ቀን የስንክሳር ታሪክ ገና አልተመዘገበም።',
+                    'Synaxarium summary for this date is currently unavailable.',
+                    'ለዚህ ቀን የስንክሳር ታሪክ ለጊዜው አልተገኘም።',
                   )}
               </p>
             </article>

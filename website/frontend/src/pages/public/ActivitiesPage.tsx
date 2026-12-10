@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { publicApi, type PublicContentItem } from '../../lib/api';
 
@@ -17,8 +18,9 @@ export function ActivitiesPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
-      <p className="text-xs font-bold uppercase tracking-widest text-sacredGold-600">
-        {t('Ministry in Action', 'የአገልግሎት ፍሬዎች')}
+      <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-sacredGold-600">
+        <Sparkles className="w-4 h-4 shrink-0" />
+        <span>{t('Ministry in Action', 'የአገልግሎት ፍሬዎች')}</span>
       </p>
       <h1 className="mt-2 font-serif text-4xl font-bold text-burgundy-900">
         {t('Activities & Achievements', 'ተግባራት እና ስኬቶች')}

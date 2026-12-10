@@ -8,16 +8,20 @@ import {
 import {
   ArrowRight,
   BookOpen,
-  Calendar,
+  CalendarDays,
   CalendarHeart,
   Church,
+  Download,
   Newspaper,
   Sparkles,
+  Star,
   Users,
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useSiteIdentity } from '../../context/SiteIdentityContext';
+import { usePWAInstall } from '../../hooks/usePwaInstall';
+import { ContactSocialSection } from '../../components/ContactSocialSection';
 import { LiveEthiopianDateBadge } from '../../components/LiveEthiopianDateBadge';
 import {
   getOrthodoxFastingForDate,
@@ -34,6 +38,7 @@ const MISSION_ICONS = [Church, BookOpen, CalendarHeart, Sparkles];
 export function HomePage() {
   const { lang, t } = useLanguage();
   const { siteIdentity } = useSiteIdentity();
+  const { canPromptInstall, isStandalone, promptInstall } = usePWAInstall();
   const [data, setData] = useState<PublicOverviewResponse | null>(null);
   const [dailyLiturgical, setDailyLiturgical] =
     useState<DailyLiturgicalResponse | null>(null);
@@ -81,7 +86,7 @@ export function HomePage() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="relative flex min-h-[540px] md:min-h-[620px] lg:min-h-[680px] items-center overflow-hidden bg-burgundy-950 text-parchment-50">
+      <section className="relative flex min-h-[420px] sm:min-h-[540px] md:min-h-[620px] lg:min-h-[680px] items-center overflow-hidden bg-burgundy-950 text-parchment-50">
         <img
           src="/images/hero-church.jpg"
           alt=""
@@ -97,35 +102,45 @@ export function HomePage() {
           className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#2B0B0E]/80 via-[#2B0B0E]/45 to-[#2B0B0E]/15"
         />
 
-        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 pt-8 pb-10 sm:px-6 md:py-20 lg:px-8">
           <div className="max-w-3xl">
               {heroTitle && (
-                <h1 className="hero-enter font-serif text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-parchment-50 leading-tight break-words drop-shadow-sm">
+                <h1 className="hero-enter font-serif text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-parchment-50 leading-tight break-words drop-shadow-sm">
                   {heroTitle}
                 </h1>
               )}
 
               {heroSubtitle && (
-                <p className="hero-enter hero-enter-delay-1 mt-5 max-w-2xl text-sm sm:text-lg text-parchment-100 leading-relaxed break-words drop-shadow-sm">
+                <p className="hero-enter hero-enter-delay-1 mt-4 sm:mt-5 max-w-2xl text-sm sm:text-lg text-parchment-100 leading-relaxed break-words drop-shadow-sm">
                   {heroSubtitle}
                 </p>
               )}
 
-              <div className="hero-enter hero-enter-delay-2 mt-8 flex flex-wrap gap-3">
+              <div className="hero-enter hero-enter-delay-2 mt-6 sm:mt-8 flex flex-wrap gap-3">
                 <Link
                   to="/mission"
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-sacredGold-500 px-5 py-3 text-sm font-semibold text-burgundy-950 shadow-lg hover:bg-sacredGold-400 transition-all duration-200 hover:-translate-y-0.5"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-sacredGold-500 px-5 py-3 text-sm font-semibold text-burgundy-950 shadow-lg hover:bg-sacredGold-400 active:scale-95 transition-all duration-200 hover:-translate-y-0.5"
                 >
                   <span>{t('Explore Our Mission', 'ዓላማና ተልዕኮአችንን ይመልከቱ')}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   to="/deacons"
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-parchment-100/50 bg-[#1f0a0d]/65 px-5 py-3 text-sm font-semibold text-parchment-50 backdrop-blur-sm shadow-lg hover:bg-[#1f0a0d]/85 transition-all duration-200 hover:-translate-y-0.5"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-parchment-100/50 bg-[#1f0a0d]/65 px-5 py-3 text-sm font-semibold text-parchment-50 backdrop-blur-sm shadow-lg hover:bg-[#1f0a0d]/85 active:scale-95 transition-all duration-200 hover:-translate-y-0.5"
                 >
                   <Users className="h-4 w-4 text-sacredGold-400" />
                   <span>{t('Meet Our Deacons', 'ዲያቆናቶቻችንን ይወቁ')}</span>
                 </Link>
+                {canPromptInstall && !isStandalone && (
+                  <button
+                    type="button"
+                    onClick={() => void promptInstall()}
+                    className="md:hidden inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sacredGold-400/70 bg-burgundy-800/90 px-4 py-3 text-sm font-semibold text-sacredGold-300 shadow-lg hover:bg-burgundy-800 active:scale-95 transition-all"
+                  >
+                    <Download className="h-4 w-4 shrink-0" />
+                    <span>{t('Install App', 'መተግበሪያውን ጫን')}</span>
+                  </button>
+                )}
               </div>
 
               <div className="mt-5">
@@ -149,17 +164,19 @@ export function HomePage() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-burgundy-800 px-3 py-1 text-xs font-semibold text-sacredGold-400">
-                    <Calendar className="h-3.5 w-3.5" />
+                    <CalendarDays className="w-4 h-4 shrink-0" />
                     {t('Daily Ethiopian Orthodox Calendar', 'የዕለቱ ኦርቶዶክሳዊ መታሰቢያ')}
                   </span>
                   {dailyDateInfo?.isPatronSaintDay && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-sacredGold-500 px-3 py-1 text-xs font-bold text-burgundy-950">
-                      ★ {t('17th — Saint Stephen Patron Feast', '፲፯ — የሊቀ ዲያቆናት ቅዱስ እስጢፋኖስ መታሰቢያ')}
+                      <Star className="w-3.5 h-3.5 shrink-0 fill-current" />
+                      {t('17th — Saint Stephen Patron Feast', '፲፯ — የሊቀ ዲያቆናት ቅዱስ እስጢፋኖስ መታሰቢያ')}
                     </span>
                   )}
                   {dailyDateInfo?.ethiopianDay === 27 && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-burgundy-800 px-3 py-1 text-xs font-bold text-sacredGold-300">
-                      ★ {t('27th — Medhanealem Cathedral Feast', '፳፯ — የመድኃኔዓለም ካቴድራል በዓል')}
+                      <Star className="w-3.5 h-3.5 shrink-0 fill-current" />
+                      {t('27th — Medhanealem Cathedral Feast', '፳፯ — የመድኃኔዓለም ካቴድራል በዓል')}
                     </span>
                   )}
                   {(() => {
@@ -168,10 +185,18 @@ export function HomePage() {
                       dailyDateInfo.ethiopianMonth,
                       dailyDateInfo.ethiopianDay,
                     );
-                    if (!fast) return null;
+                    const fastLabel = fast
+                      ? lang === 'am'
+                        ? fast.labelAm
+                        : fast.labelEn
+                      : lang === 'am'
+                        ? dailyReading.fastingLabelAm
+                        : dailyReading.fastingLabelEn ||
+                          dailyReading.fastingLabelAm;
+                    if (!fastLabel) return null;
                     return (
                       <span className="inline-flex items-center rounded-full border border-olive-700/35 bg-olive-800/10 px-3 py-1 text-xs font-semibold text-olive-800 dark:text-[#A3E635]">
-                        {lang === 'am' ? fast.labelAm : fast.labelEn}
+                        {fastLabel}
                       </span>
                     );
                   })()}
@@ -192,12 +217,12 @@ export function HomePage() {
               </Link>
             </div>
 
-            <div className="mt-6 grid gap-6 lg:grid-cols-3">
-              <div className="rounded-xl border border-parchment-300 bg-white p-5">
+            <div className="mt-6 grid gap-4 sm:gap-6 lg:grid-cols-3">
+              <div className="rounded-xl border border-parchment-300 bg-white dark:bg-[#14110F] dark:border-[#2E2925] p-5">
                 <p className="text-xs font-bold uppercase tracking-wider text-sacredGold-600">
                   {t('Daily Commemoration', 'የቀኑ መታሰቢያ')}
                 </p>
-                <p className="mt-2 font-serif text-xl font-bold text-burgundy-900 leading-snug">
+                <p className="mt-2 font-serif text-lg sm:text-xl font-bold text-burgundy-900 dark:text-[#F5F0E8] leading-snug">
                   {lang === 'am'
                     ? dailyReading.metasebiyaAmharic
                     : dailyReading.metasebiyaEnglish ||
@@ -205,46 +230,54 @@ export function HomePage() {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-parchment-300 bg-white p-5">
+              <div className="rounded-xl border border-parchment-300 bg-white dark:bg-[#14110F] dark:border-[#2E2925] p-5">
                 <p className="text-xs font-bold uppercase tracking-wider text-sacredGold-600">
                   {t('Daily Misbak', 'የቀኑ ምስባክ')}
                 </p>
-                {dailyReading.misbakGeEz ? (
-                  <>
-                    <p className="mt-2 text-sm font-semibold text-burgundy-900 whitespace-pre-line leading-relaxed">
-                      {dailyReading.misbakGeEz}
-                    </p>
+                {dailyReading.misbakGeEz || dailyReading.misbakAmharic ? (
+                  <div className="mt-2 space-y-2">
+                    {dailyReading.misbakGeEz && (
+                      <p className="text-sm font-semibold text-burgundy-900 dark:text-[#F5F0E8] whitespace-pre-line leading-relaxed">
+                        {dailyReading.misbakGeEz}
+                      </p>
+                    )}
                     {dailyReading.misbakAmharic && (
-                      <p className="mt-2 text-xs text-ink-700 border-t border-parchment-200 pt-2 leading-relaxed">
+                      <p
+                        className={`text-xs text-ink-700 dark:text-[#D6CEC2] leading-relaxed whitespace-pre-line ${
+                          dailyReading.misbakGeEz
+                            ? 'border-t border-parchment-200 dark:border-[#2E2925] pt-2'
+                            : ''
+                        }`}
+                      >
                         {dailyReading.misbakAmharic}
                       </p>
                     )}
-                  </>
+                  </div>
                 ) : (
-                  <p className="mt-2 text-xs text-ink-700">
+                  <p className="mt-2 text-xs text-ink-700 dark:text-[#B8AFA6]">
                     {t(
-                      'Daily Psalm (Misbak) reading for this date has not been added yet.',
-                      'ለዚህ ቀን የቀኑ ምስባክ ገና አልተጨመረም።',
+                      'Daily Psalm (Misbak) reading for this date is currently unavailable.',
+                      'ለዚህ ቀን የቀኑ ምስባክ ለጊዜው አልተገኘም።',
                     )}
                   </p>
                 )}
               </div>
 
-              <div className="rounded-xl border border-parchment-300 bg-white p-5 flex flex-col justify-between">
+              <div className="rounded-xl border border-parchment-300 bg-white dark:bg-[#14110F] dark:border-[#2E2925] p-5 flex flex-col justify-between">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-sacredGold-600">
                     {t('Synaxarium', 'የዕለቱ ስንክሳር')}
                   </p>
                   {dailyReading.synaxariumTitle && (
-                    <p className="mt-2 font-semibold text-sm text-burgundy-900">
+                    <p className="mt-2 font-semibold text-sm text-burgundy-900 dark:text-[#F5F0E8]">
                       {dailyReading.synaxariumTitle}
                     </p>
                   )}
-                  <p className="mt-1.5 text-xs text-ink-700 line-clamp-3 leading-relaxed">
+                  <p className="mt-1.5 text-xs text-ink-700 dark:text-[#D6CEC2] line-clamp-4 leading-relaxed">
                     {dailyReading.synaxariumSummary ||
                       t(
-                        'Full Synaxarium biography for today can be expanded by administrators.',
-                        'የዕለቱ ዝርዝር ስንክሳር ሲጨመር እዚህ ይነበባል።',
+                        'Synaxarium summary for this date is currently unavailable.',
+                        'የዕለቱ ዝርዝር ስንክሳር ለጊዜው አልተገኘም።',
                       )}
                   </p>
                 </div>
@@ -253,9 +286,10 @@ export function HomePage() {
                   <button
                     type="button"
                     onClick={() => setSynaxariumModalOpen(true)}
-                    className="mt-3 self-start text-xs font-semibold text-burgundy-800 hover:underline"
+                    className="mt-3 self-start inline-flex items-center gap-1 text-xs font-semibold text-[#6B1D24] dark:text-[#F3C64F] hover:underline"
                   >
-                    {t('Read Full Synaxarium →', 'ሙሉ ስንክሳር ያንብቡ →')}
+                    <span>{t('Read Full Synaxarium', 'ሙሉ ስንክሳር ያንብቡ')}</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
                   </button>
                 )}
               </div>
@@ -341,9 +375,10 @@ export function HomePage() {
           </div>
           <Link
             to="/mission"
-            className="text-sm font-semibold text-burgundy-800 hover:underline"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-burgundy-800 hover:underline shrink-0"
           >
-            {t('View Mission Details →', 'ዝርዝር ዓላማዎችን ይመልከቱ →')}
+            <span>{t('View Mission Details', 'ዝርዝር ዓላማዎችን ይመልከቱ')}</span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
         </div>
 
@@ -383,9 +418,10 @@ export function HomePage() {
           </div>
           <Link
             to="/deacons"
-            className="text-sm font-semibold text-burgundy-800 hover:underline"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-burgundy-800 hover:underline shrink-0"
           >
-            {t('All Deacons →', 'ሁሉም ዲያቆናት →')}
+            <span>{t('All Deacons', 'ሁሉም ዲያቆናት')}</span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
         </div>
 
@@ -394,7 +430,7 @@ export function HomePage() {
             {t('Loading public deacon profiles...', 'የዲያቆናት መረጃ በመጫን ላይ...')}
           </div>
         ) : featuredDeacons.length > 0 ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 no-scrollbar md:grid md:gap-6 md:grid-cols-2 lg:grid-cols-3">
             {featuredDeacons.map((deacon) => {
               const displayName = formatDeaconName(
                 deacon.fullName,
@@ -415,7 +451,7 @@ export function HomePage() {
               return (
               <article
                 key={deacon.id}
-                className="rounded-2xl border border-parchment-300 bg-parchment-50 p-6 shadow-sm"
+                className="w-[82vw] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none rounded-2xl border border-parchment-300 bg-parchment-50 p-5 md:p-6 shadow-sm active:scale-[0.99] transition-transform"
               >
                 <div className="flex items-center gap-4">
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-burgundy-800 text-sacredGold-400 font-serif text-lg font-bold shrink-0">
@@ -557,18 +593,19 @@ export function HomePage() {
           </div>
           <Link
             to="/gallery"
-            className="text-sm font-semibold text-burgundy-800 hover:underline"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-burgundy-800 hover:underline shrink-0"
           >
-            {t('Open Gallery →', 'ሁሉንም ፎቶዎች ይመልከቱ →')}
+            <span>{t('Open Gallery', 'ሁሉንም ፎቶዎች ይመልከቱ')}</span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
         </div>
 
         {gallery.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 no-scrollbar md:grid md:gap-4 md:grid-cols-2 lg:grid-cols-3">
             {gallery.map((item) => (
               <div
                 key={item.id}
-                className="overflow-hidden rounded-2xl border border-parchment-300 bg-parchment-50 shadow-sm"
+                className="w-[82vw] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none overflow-hidden rounded-2xl border border-parchment-300 bg-parchment-50 shadow-sm active:scale-[0.99] transition-transform"
               >
                 {item.imageUrl ? (
                   <img
@@ -601,6 +638,30 @@ export function HomePage() {
             )}
           </div>
         )}
+      </section>
+
+      {/* Contact & Social Media CTA Section */}
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="rounded-3xl border border-[#E6DFD3] bg-[#FAF7F2]/90 p-5 sm:p-8 shadow-sm dark:bg-[#1C1917]/80 dark:border-[#2E2925] space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-sacredGold-600">
+                {t('Connect With Us', 'ያግኙን እና ማኅበራዊ ገጾቻችን')}
+              </p>
+              <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-burgundy-900 dark:text-[#F5F0E8]">
+                {t('Contact & Social Media', 'ያግኙን እና ማኅበራዊ ገጾቻችን')}
+              </h2>
+            </div>
+            <Link
+              to="/contact"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-burgundy-800 hover:underline shrink-0"
+            >
+              <span>{t('Contact Page', 'ሁሉም የመገኛ አማራጮች')}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </Link>
+          </div>
+          <ContactSocialSection variant="compact" />
+        </div>
       </section>
     </div>
   );
