@@ -2,14 +2,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 import { chromium } from 'playwright';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
+dotenv.config({ path: path.join(ROOT_DIR, '.env') });
+
 const BASE_URL = (process.env.GUIDE_URL || 'http://localhost:4173').replace(/\/+$/, '');
 const BACKEND_URL = (process.env.GUIDE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
+const DEMO_CONTACT_EMAIL = process.env.GUIDE_CONTACT_EMAIL?.trim() || '';
+const DEMO_EMAIL = process.env.GUIDE_DEMO_EMAIL?.trim() || '';
+const DEMO_PASSWORD = process.env.GUIDE_DEMO_PASSWORD?.trim() || '';
 const OUTPUT_DIR = path.join(ROOT_DIR, 'website', 'frontend', 'public', 'videos');
 const DESKTOP_VIDEO_PATH = path.join(OUTPUT_DIR, 'mahbere-guide.webm');
 const MOBILE_VIDEO_PATH = path.join(OUTPUT_DIR, 'mahbere-guide-mobile.webm');
@@ -33,7 +39,7 @@ const FALLBACK_SITE_IDENTITY = {
   emblemQuoteAm: '«በእምነትና በመንፈስ ቅዱስ ጸጋ ተሞልቶ በሕዝብ መካከል ታላቅ አገልግሎትን ይፈጽም ነበር።»',
   contactLocationEn: 'Arba Minch, Ethiopia (De/Me/Medhanealem Cathedral)',
   contactLocationAm: 'አርባምንጭ፣ ኢትዮጵያ (ደ/መ/መድኃኔዓለም ካቴድራል)',
-  contactEmail: 'info@mahbere.org',
+  contactEmail: DEMO_CONTACT_EMAIL,
   contactPhone: '+251 46 881 0000',
   telegramUrl: 'https://t.me/saint_stephen_mahbere',
   facebookUrl: 'https://facebook.com/saintstephenmahbere',
@@ -88,7 +94,7 @@ const FALLBACK_DAILY_LITURGICAL = {
 
 const DEMO_DEACON_USER = {
   id: 'demo-deacon-01',
-  email: 'deacon.demo@mahbere.org',
+  email: DEMO_EMAIL,
   fullName: 'Dawit Bekele',
   fullNameAm: 'ዳዊት በቀለ',
   title: 'Dn.',
@@ -844,8 +850,8 @@ async function runWalkthrough(browser, mode) {
   const passwordInput = page.locator('input[type="password"]:visible').first();
   const submitBtn = page.locator('button[type="submit"]:visible').first();
 
-  await highlightAndType(page, emailInput, 'deacon.demo@mahbere.org');
-  await highlightAndType(page, passwordInput, '***REMOVED***');
+  await highlightAndType(page, emailInput, DEMO_EMAIL);
+  await highlightAndType(page, passwordInput, DEMO_PASSWORD);
   await highlightAndClick(page, submitBtn, { pauseBefore: 550, pauseAfter: 2600 });
 
   // Telegram Link Section
@@ -887,6 +893,11 @@ async function runWalkthrough(browser, mode) {
 }
 
 async function main() {
+  if (!DEMO_EMAIL || !DEMO_PASSWORD) {
+    throw new Error(
+      'Missing GUIDE_DEMO_EMAIL or GUIDE_DEMO_PASSWORD in .env (see .env.example).',
+    );
+  }
   await ensurePreviewReachable();
   const browser = await launchHeadlessBrowser();
   try {
